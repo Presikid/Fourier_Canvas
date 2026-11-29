@@ -74,6 +74,9 @@ function clearResult() {
   state.spectrum = null;
   state.coefficientBuffer = null;
   state.displayIndices = null;
+  state.reconstructionBuffer = null;
+  state.sampleBuffer = null;
+  state.vectorDisplay = [];
   state.signalMax = 1;
   state.dirty = true;
   analysisDirty = true;
@@ -84,6 +87,7 @@ function applyResult(r, reset) {
     state.coefficientBuffer = r.coefficients;
     state.all = F.packedView(r.coefficients, 5, ['freq', 're', 'im', 'amp', 'phase']);
     state.samples = F.packedView(r.samples, 2, ['x', 'y']);
+    state.sampleBuffer = r.samples;
     state.pen = r.pen;
     state.displayIndices = r.display;
   }
@@ -94,10 +98,13 @@ function applyResult(r, reset) {
     r.selectedIndices,
   );
   state.reconstruction = F.packedView(r.reconstruction, 2, ['x', 'y']);
+  // 渲染热路径直接读 Float64Array，避免每帧为每个采样点分配代理对象。
+  state.reconstructionBuffer = r.reconstruction;
   state.metrics = r.metrics;
   state.rows = r.rows;
   state.spectrum = r.spectrum;
   state.signalMax = r.signalMax;
+  state.vectorDisplay = state.selected.slice(0, VECTOR_DISPLAY_LIMIT);
   if (state.settings.autoEnergy) {
     state.settings.harmonics = r.count;
     settingUI();

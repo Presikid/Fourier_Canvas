@@ -34,14 +34,17 @@ function scale() {
 }
 function tipAt() {
   if (state.selected.length <= 2000) return F.evaluate(state.selected, state.t);
-  const pts = state.reconstruction;
-  if (!pts.length) return { x: 0, y: 0 };
-  const pos = (((state.t % 1) + 1) % 1) * pts.length,
-    i = Math.floor(pos),
-    u = pos - i,
-    a = pts[i],
-    b = pts[(i + 1) % pts.length];
-  return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+  const n = state.samples.length,
+    buffer = state.reconstructionBuffer;
+  if (!n || !buffer) return { x: 0, y: 0 };
+  const pos = (((state.t % 1) + 1) % 1) * n,
+    i = Math.floor(pos) % n,
+    u = pos - Math.floor(pos),
+    k = (i + 1) % n;
+  return {
+    x: buffer[i * 2] + (buffer[k * 2] - buffer[i * 2]) * u,
+    y: buffer[i * 2 + 1] + (buffer[k * 2 + 1] - buffer[i * 2 + 1]) * u,
+  };
 }
 function camera() {
   const tip = state.settings.follow && !state.drawing ? tipAt() : { x: 0, y: 0 };
@@ -79,6 +82,28 @@ function path(points, color, lineWidth, pen = null, start = 0, end = points.leng
   }
   if (close && (!pen || !state.settings.penLift || pen.at(-1)))
     ctx.lineTo(points[0].x, points[0].y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+}
+// 重建曲线的热路径：直接读 Float64Array，不再每帧经过 packedView 代理。
+function pathPacked(color, lineWidth, pen, start, end, close) {
+  const buffer = state.reconstructionBuffer,
+    n = state.samples.length;
+  if (!buffer || !n || end <= start) return;
+  const indices = visibleIndices(state.reconstruction, start, end);
+  ctx.beginPath();
+  let previous = false;
+  for (const i of indices) {
+    const j = ((i % n) + n) % n,
+      x = buffer[j * 2],
+      y = buffer[j * 2 + 1],
+      visible = !pen || !state.settings.penLift || pen[(j - 1 + n) % n];
+    if (!previous || !visible) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+    previous = true;
+  }
+  if (close && (!pen || !state.settings.penLift || pen.at(-1))) ctx.lineTo(buffer[0], buffer[1]);
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   ctx.stroke();
@@ -136,20 +161,12 @@ function draw() {
   if (!state.drawing && state.selected.length) {
     if (cfg.showFull) {
       ctx.globalAlpha = 0.25;
-      path(
-        state.reconstruction,
-        drawColor,
-        cfg.lineWidth / s,
-        state.pen,
-        0,
-        state.reconstruction.length,
-        true,
-      );
+      pathPacked(drawColor, cfg.lineWidth / s, state.pen, 0, state.reconstruction.length, true);
       ctx.globalAlpha = 1;
     }
     let x = 0,
       y = 0;
-    for (const c of state.selected.slice(0, VECTOR_DISPLAY_LIMIT)) {
+    for (const c of state.vectorDisplay || state.selected.slice(0, VECTOR_DISPLAY_LIMIT)) {
       const a = F.TAU * c.freq * state.t,
         dx = c.re * Math.cos(a) - c.im * Math.sin(a),
         dy = c.re * Math.sin(a) + c.im * Math.cos(a);
@@ -205,21 +222,37 @@ function draw() {
       ctx.shadowBlur = 9;
     }
     if (cfg.traceMode === 'rainbow') {
-      const indices = visibleIndices(state.reconstruction, start, stop);
-      for (let i = 1; i < indices.length; i++) {
-        const j = indices[i],
-          previous = indices[i - 1];
-        ctx.shadowColor = 'transparent';
-        if (cfg.penLift && !state.pen[j - 1]) continue;
-        path(
-          [state.reconstruction[previous], state.reconstruction[j]],
-          'hsl(' + ((j / n) * 280 + 90) + ',75%,65%)',
-          cfg.lineWidth / s,
-        );
+      const indices = visibleIndices(state.reconstruction, start, stop),
+        buffer = state.reconstructionBuffer;
+      ctx.shadowColor = 'transparent';
+      if (buffer && indices.length > 1) {
+        // 高采样下 rainbow 若逐点描边会到 2 万次 stroke/帧；抽稀到最多 1500 段。
+        const stride = Math.max(1, Math.ceil((indices.length - 1) / 1500));
+        for (let k = stride; k < indices.length; k += stride) {
+          const previous = indices[k - stride],
+            j = indices[k];
+          if (cfg.penLift && !state.pen[(j - 1 + n) % n]) continue;
+          ctx.beginPath();
+          ctx.moveTo(buffer[previous * 2], buffer[previous * 2 + 1]);
+          ctx.lineTo(buffer[j * 2], buffer[j * 2 + 1]);
+          ctx.strokeStyle = 'hsl(' + ((j / n) * 280 + 90) + ',75%,65%)';
+          ctx.lineWidth = cfg.lineWidth / s;
+          ctx.stroke();
+        }
+      } else {
+        for (let i = 1; i < indices.length; i++) {
+          const j = indices[i],
+            previous = indices[i - 1];
+          if (cfg.penLift && !state.pen[(j - 1 + n) % n]) continue;
+          path(
+            [state.reconstruction[previous], state.reconstruction[j]],
+            'hsl(' + ((j / n) * 280 + 90) + ',75%,65%)',
+            cfg.lineWidth / s,
+          );
+        }
       }
     } else
-      path(
-        state.reconstruction,
+      pathPacked(
         drawColor,
         cfg.lineWidth / s,
         state.pen,
@@ -311,19 +344,35 @@ function drawAnalysis() {
     sctx.textAlign = 'left';
   } else {
     const n = state.samples.length,
-      max = state.signalMax || 1;
+      max = state.signalMax || 1,
+      buffer = state.sampleBuffer,
+      list = state.displayIndices,
+      count = list ? list.length : n,
+      stride = Math.max(1, Math.ceil(count / 4000)),
+      value = (key, i) => (buffer ? buffer[i * 2 + (key === 'x' ? 0 : 1)] : state.samples[i][key]),
+      plot = (key, i) => {
+        const x = pad.l + (i / (n - 1)) * pw,
+          y = pad.t + ph / 2 - ((value(key, i) / max) * ph) / 2;
+        return [x, y];
+      };
     for (const [key, color] of [
       ['x', readableColor(state.settings.color)],
       ['y', themeColors.purple],
     ]) {
       sctx.beginPath();
-      (state.displayIndices || Array.from({ length: n }, (_, i) => i)).forEach((i) => {
-        const p = state.samples[i],
-          x = pad.l + (i / (n - 1)) * pw,
-          y = pad.t + ph / 2 - ((p[key] / max) * ph) / 2;
-        if (i === 0) sctx.moveTo(x, y);
+      let first = true;
+      for (let k = 0; k < count; k += stride) {
+        const i = list ? list[k] : k,
+          [x, y] = plot(key, i);
+        if (first) sctx.moveTo(x, y);
         else sctx.lineTo(x, y);
-      });
+        first = false;
+      }
+      const lastIndex = list ? list[count - 1] : n - 1;
+      if ((count - 1) % stride !== 0) {
+        const [x, y] = plot(key, lastIndex);
+        sctx.lineTo(x, y);
+      }
       sctx.strokeStyle = color;
       sctx.lineWidth = 1.5;
       sctx.stroke();
