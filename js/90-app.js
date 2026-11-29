@@ -12,7 +12,7 @@ function restoreSavedProject(saved) {
   if (!saved) return false;
   let parsed;
   try {
-    parsed = JSON.parse(saved);
+    parsed = expandStoredProject(JSON.parse(saved));
   } catch (e) {
     // 保留原始数据再继续，避免随后自动保存把损坏内容彻底盖掉。
     backupSavedProject(saved);

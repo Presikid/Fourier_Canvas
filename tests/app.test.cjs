@@ -5,10 +5,64 @@ const test = require('node:test'),
   vm = require('node:vm'),
   fs = require('node:fs'),
   path = require('node:path');
-function boot(deferred = false) {
+function parsePathData(d) {
+  const tokens = d.match(/[MLml]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+  const points = [];
+  let cmd = 'M',
+    x = 0,
+    y = 0,
+    i = 0;
+  while (i < tokens.length) {
+    if (/^[MLml]$/.test(tokens[i])) cmd = tokens[i++];
+    const a = Number(tokens[i++]),
+      b = Number(tokens[i++]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) break;
+    if (cmd === 'M') {
+      x = a;
+      y = b;
+    } else if (cmd === 'm') {
+      x += a;
+      y += b;
+    } else if (cmd === 'L') {
+      x = a;
+      y = b;
+    } else {
+      x += a;
+      y += b;
+    }
+    points.push({ x, y });
+  }
+  return points;
+}
+function pathGeometry(d) {
+  const points = parsePathData(d);
+  let length = 0;
+  for (let i = 1; i < points.length; i++)
+    length += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  return {
+    length,
+    pointAt(target) {
+      if (!points.length) return { x: 0, y: 0 };
+      let walked = 0;
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i],
+          segment = Math.hypot(b.x - a.x, b.y - a.y);
+        if (walked + segment >= target || i === points.length - 1) {
+          const u = segment ? Math.min(1, Math.max(0, (target - walked) / segment)) : 0;
+          return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+        }
+        walked += segment;
+      }
+      return points[0];
+    },
+  };
+}
+function boot(deferred = false, options = {}) {
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8'),
     els = new Map(),
-    listeners = new Map();
+    listeners = new Map(),
+    writes = {};
   class Element {
     constructor(id = '') {
       this.id = id;
@@ -39,7 +93,13 @@ function boot(deferred = false) {
     replaceChildren(...nodes) {
       this.children = nodes;
     }
-    setAttribute() {}
+    setAttribute(name, value) {
+      this.attrs ||= {};
+      this.attrs[name] = String(value);
+    }
+    getAttribute(name) {
+      return this.attrs?.[name] ?? null;
+    }
     getBoundingClientRect() {
       return { width: 800, height: this.id === 'stage' ? 500 : 135, left: 0, top: 0 };
     }
@@ -112,6 +172,16 @@ function boot(deferred = false) {
     document: {
       getElementById: (id) => els.get(id),
       createElement: () => new Element(),
+      createElementNS(ns, name) {
+        const el = new Element();
+        el.tagName = name.toUpperCase();
+        if (name === 'path') {
+          el.getTotalLength = () => pathGeometry(el.attrs?.d || '').length;
+          el.getPointAtLength = (length) => pathGeometry(el.attrs?.d || '').pointAt(length);
+          el.getCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+        }
+        return el;
+      },
       querySelectorAll: () => [],
       body,
       addEventListener() {},
@@ -125,10 +195,12 @@ function boot(deferred = false) {
     devicePixelRatio: 1,
     getComputedStyle: () => ({ getPropertyValue: () => '#111111' }),
     localStorage: {
-      getItem() {
-        return null;
+      getItem(key) {
+        return options.storage?.[key] ?? null;
       },
-      setItem() {},
+      setItem(key, value) {
+        writes[key] = value;
+      },
     },
     requestAnimationFrame: (fn) => {
       raf = fn;
@@ -143,7 +215,12 @@ function boot(deferred = false) {
       revokeObjectURL() {},
     },
     Blob,
-    DOMParser: class {},
+    DOMParser: class {
+      parseFromString() {
+        if (!options.svgDoc) throw new Error('DOMParser is not available in this harness');
+        return options.svgDoc;
+      }
+    },
   };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../preset-data.js'), 'utf8'), context);
@@ -167,6 +244,7 @@ function boot(deferred = false) {
   return {
     els,
     blobs,
+    writes,
     workers,
     flush: () => workers.at(-1).jobs.shift()?.(),
     lastJobs: () => workers.at(-1).jobs,
@@ -423,4 +501,104 @@ test('project validation snaps values to the controls that render them', () => {
   assert.equal(settings.speed, 0.25);
   assert.equal(settings.lineWidth, 2.5);
   assert.equal(settings.circleOpacity, 26);
+});
+
+test('compact autosave round-trips and restores a saved project', () => {
+  const app = boot();
+  const result = app.run(`(() => {
+    const p = {
+      format: 'fourier-studio',
+      version: 1,
+      name: 'x',
+      settings: {},
+      view: { t: 1 },
+      strokes: [[{ x: 1.23456, y: -2.5 }, { x: 3, y: 4 }]],
+    };
+    const compact = compactProject(p);
+    const back = expandStoredProject(JSON.parse(JSON.stringify(compact)));
+    return {
+      compact: compact.compact,
+      flat: compact.strokes[0],
+      x: back.strokes[0][0].x,
+      y: back.strokes[0][0].y,
+    };
+  })()`);
+  assert.equal(result.compact, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.flat)), [1.235, -2.5, 3, 4]);
+  assert.equal(result.x, 1.235);
+  assert.equal(result.y, -2.5);
+
+  const saved = JSON.stringify({
+    format: 'fourier-studio',
+    version: 1,
+    compact: true,
+    name: '恢复的项目',
+    settings: { samples: 512 },
+    view: { t: 0, zoom: 1, pan: { x: 0, y: 0 } },
+    strokes: [[0, 0, 10, 0, 10, 10, 0, 0]],
+  });
+  const restored = boot(false, { storage: { 'fourier-studio-project': saved } });
+  assert.equal(restored.run('state.name'), '恢复的项目');
+  assert.equal(restored.run('state.strokes.length'), 1);
+  assert.equal(restored.run('state.strokes[0].length'), 4);
+});
+
+test('rendering uses raw typed arrays instead of per-point proxies', () => {
+  const app = boot();
+  assert.equal(app.run('state.reconstructionBuffer.constructor.name'), 'Float64Array');
+  assert.equal(app.run('state.sampleBuffer.constructor.name'), 'Float64Array');
+  assert.equal(app.run('state.vectorDisplay.length'), 80);
+  app.run("state.traceMode = 'rainbow'; state.t = 0.5; state.dirty = true");
+  app.frame(16);
+  assert.equal(app.run('state.dirty'), false);
+});
+
+const svgDoc = (d) => ({
+  querySelector: () => null,
+  documentElement: {
+    localName: 'svg',
+    getAttribute: () => null,
+    children: [
+      {
+        localName: 'path',
+        children: [],
+        getAttribute: (name) => (name === 'd' ? d : null),
+      },
+    ],
+  },
+});
+
+test('SVG path splitting handles subpaths, relative moves and limits', () => {
+  const app = boot(false, { svgDoc: svgDoc('M0,0 L10,0 M20,0 L30,0') });
+  const strokes = app.run("readSvg('<svg/>')");
+  assert.equal(strokes.length, 2);
+  assert.equal(strokes[0].length, 33);
+  assert.deepEqual(JSON.parse(JSON.stringify(strokes[0][0])), { x: 0, y: 0 });
+  assert.deepEqual(JSON.parse(JSON.stringify(strokes[0].at(-1))), { x: 10, y: 0 });
+
+  const relative = app.run("splitPath('M10,10 m5,5 l1,0')");
+  assert.equal(relative.length, 2);
+  assert.equal(relative[1].getTotalLength(), 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(relative[1].getPointAtLength(1))), {
+    x: 16,
+    y: 15,
+  });
+  assert.throws(() => app.run("splitPath('M0,0 ' + 'M1,1 '.repeat(2001))"));
+  assert.throws(() => app.run("splitPath('M0,0' + ' L1,1'.repeat(50000))"));
+});
+
+test('SVG import rejects invalid path data and keeps the DOM whitelist', () => {
+  const bad = boot(false, { svgDoc: svgDoc('M0,0 L10,0 #') });
+  assert.throws(() => bad.run("readSvg('<svg/>')"));
+  const withText = boot(false, {
+    svgDoc: {
+      querySelector: () => null,
+      documentElement: {
+        localName: 'svg',
+        getAttribute: () => null,
+        children: [{ localName: 'text', children: [], getAttribute: () => null }],
+      },
+    },
+  });
+  assert.throws(() => withText.run("readSvg('<svg/>')"));
 });

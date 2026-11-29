@@ -30,11 +30,44 @@ function project() {
     },
   };
 }
+// 自动保存用紧凑格式：坐标摊平成 [x,y,x,y…] 并保留 3 位小数，
+// 图2 项目约 1.4MB → 约 0.4MB；用户导出的项目 JSON 仍是完整精度的原格式。
+function roundCoord(value) {
+  return Math.round(value * 1000) / 1000;
+}
+function compactProject(p) {
+  return {
+    format: p.format,
+    version: p.version,
+    compact: true,
+    name: p.name,
+    settings: p.settings,
+    view: p.view,
+    strokes: p.strokes.map((stroke) => {
+      const flat = new Array(stroke.length * 2);
+      for (let i = 0; i < stroke.length; i++) {
+        flat[i * 2] = roundCoord(stroke[i].x);
+        flat[i * 2 + 1] = roundCoord(stroke[i].y);
+      }
+      return flat;
+    }),
+  };
+}
+function expandStoredProject(data) {
+  if (!data || data.compact !== true) return data;
+  const strokes = (Array.isArray(data.strokes) ? data.strokes : []).map((flat) => {
+    const points = [];
+    for (let i = 0; i + 1 < flat.length; i += 2)
+      points.push({ x: Number(flat[i]), y: Number(flat[i + 1]) });
+    return points;
+  });
+  return { ...data, compact: false, strokes };
+}
 function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
-      localStorage.setItem('fourier-studio-project', JSON.stringify(project()));
+      localStorage.setItem('fourier-studio-project', JSON.stringify(compactProject(project())));
     } catch (e) {
       // 配额不足或隐私模式：保留旧存档，只提示一次。
       if ($('status').textContent !== '自动保存不可用（浏览器存储不足）')
