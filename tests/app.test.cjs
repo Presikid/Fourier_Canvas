@@ -235,6 +235,7 @@ function boot(deferred = false, options = {}) {
     '50-render',
     '60-input',
     '70-io',
+    '75-image',
     '80-export',
     '90-app',
   ];
@@ -627,4 +628,51 @@ test('preset library includes the new parametric curves', () => {
   const ids = app.run('presetDefs.map((p) => p.id).join(",")');
   for (const id of ['lemniscate', 'rose', 'astroid']) assert.match(ids, new RegExp(id));
   assert.equal(app.run('presetDefs.length'), 13);
+});
+
+test('image tracing extracts skeleton paths and silhouette boundaries', () => {
+  const app = boot();
+  const skeleton = app.run(`(() => {
+    const w = 40, h = 40, mask = new Uint8Array(w * h);
+    for (let x = 5; x < 31; x++) mask[10 * w + x] = 1;
+    const paths = maskToPaths(mask, w, h);
+    return { count: paths.length, points: paths[0]?.length, first: paths[0]?.[0], last: paths[0]?.at(-1) };
+  })()`);
+  assert.ok(skeleton.count >= 1);
+  assert.ok(skeleton.points >= 20);
+  assert.deepEqual(JSON.parse(JSON.stringify(skeleton.first)), { x: 5, y: 10 });
+
+  const boundary = app.run(`(() => {
+    const w = 40, h = 40, mask = new Uint8Array(w * h);
+    for (let y = 10; y < 26; y++)
+      for (let x = 10; x < 26; x++)
+        if (x === 10 || x === 25 || y === 10 || y === 25) mask[y * w + x] = 1;
+    return traceMaskBoundaries(mask, w, h).map((p) => p.length);
+  })()`);
+  assert.ok(boundary.length >= 1);
+  assert.ok(boundary[0] > 20);
+});
+
+test('image tracing handles blank images and generates strokes for shapes', () => {
+  const app = boot();
+  const blank = app.run(`(() => {
+    const w = 40, h = 40, gray = new Float32Array(w * h).fill(255);
+    return traceImageStrokes(gray, w, h, { mode: 'silhouette', sensitivity: 50 }).length;
+  })()`);
+  assert.equal(blank, 0);
+
+  const shape = app.run(`(() => {
+    const w = 48, h = 48, gray = new Float32Array(w * h).fill(240);
+    for (let y = 14; y < 34; y++)
+      for (let x = 14; x < 34; x++)
+        if (y < 16 || y > 31 || x < 16 || x > 31) gray[y * w + x] = 20;
+    const auto = traceImageStrokes(gray, w, h, { mode: 'auto', sensitivity: 60 });
+    const edge = traceImageStrokes(gray, w, h, { mode: 'edge', sensitivity: 60 });
+    const silhouette = traceImageStrokes(gray, w, h, { mode: 'silhouette', sensitivity: 50 });
+    return { auto: auto.length, edge: edge.length, silhouette: silhouette.length, points: edge[0]?.length || 0 };
+  })()`);
+  assert.ok(shape.auto > 0, 'auto mode should find the square');
+  assert.ok(shape.edge > 0, 'edge mode should find the square');
+  assert.ok(shape.silhouette > 0, 'silhouette mode should find the square');
+  assert.ok(shape.points > 0);
 });

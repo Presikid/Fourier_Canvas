@@ -330,6 +330,15 @@ function readSvg(text) {
 }
 async function importFile(file) {
   if (!file) return;
+  const extension = file.name.split('.').at(-1).toLowerCase();
+  const raster =
+    /^image\/(png|jpe?g|webp|gif|bmp)$/i.test(file.type || '') ||
+    ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'].includes(extension);
+  if (raster) {
+    $('fileInput').value = '';
+    importImage(file);
+    return;
+  }
   if (file.size > 5 * 1024 * 1024) {
     toast('文件过大，请使用 5 MB 以内文件');
     return;
