@@ -21,10 +21,15 @@ function restoreSnapshot(p) {
   $('direction').textContent = state.direction === 1 ? '正向 →' : '反向 ←';
   settingUI();
 }
+function updateHistoryButtons() {
+  $('undo').disabled = !state.history.length;
+  $('redo').disabled = !state.future.length;
+}
 function remember() {
   state.history.push(snapshot());
   if (state.history.length > 30) state.history.shift();
   state.future = [];
+  updateHistoryButtons();
 }
 function changeSource(strokes, name, defer = false) {
   remember();
@@ -43,6 +48,7 @@ function undo() {
   restoreSnapshot(state.history.pop());
   compute();
   state.dirty = true;
+  updateHistoryButtons();
   scheduleSave();
 }
 function redo() {
@@ -51,6 +57,7 @@ function redo() {
   restoreSnapshot(state.future.pop());
   compute();
   state.dirty = true;
+  updateHistoryButtons();
   scheduleSave();
 }
 $('undo').onclick = undo;

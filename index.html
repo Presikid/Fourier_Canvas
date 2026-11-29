@@ -3,12 +3,53 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#0c1017" />
+    <meta name="theme-color" content="#080b10" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef2f6" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
-      content="交互式傅里叶绘图工作台：手绘、SVG 导入、旋转圆、频谱分析与动画导出。"
+      content="纯静态、本地运算的中文傅里叶绘图工作台：手绘 / SVG / CSV / 文字 → FFT 旋转向量 → 动画、PNG、SVG 与 WebM。"
     />
-    <title>Fourier Canvas · 傅里叶绘图工作台</title>
+    <title>Fourier Canvas · 用圆，画出一切</title>
+    <link rel="canonical" href="https://presikid.github.io/Fourier_Canvas/" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fourier Canvas" />
+    <meta property="og:title" content="Fourier Canvas · 用圆，画出一切" />
+    <meta
+      property="og:description"
+      content="把曲线拆成旋转的向量，再由向量端点重新画出图形。手绘 / SVG / CSV / 文字输入，本地 FFT 计算，动画与多格式导出。"
+    />
+    <meta property="og:url" content="https://presikid.github.io/Fourier_Canvas/" />
+    <meta
+      property="og:image"
+      content="https://presikid.github.io/Fourier_Canvas/assets/social-preview.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fourier Canvas · 用圆，画出一切" />
+    <meta
+      name="twitter:description"
+      content="纯静态、本地运算的傅里叶绘图工作台：从曲线到旋转向量，再到动画与导出。"
+    />
+    <meta
+      name="twitter:image"
+      content="https://presikid.github.io/Fourier_Canvas/assets/social-preview.png"
+    />
+    <meta name="author" content="Presikid" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Fourier Canvas",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any",
+        "url": "https://presikid.github.io/Fourier_Canvas/",
+        "description": "纯静态、本地运算的中文傅里叶绘图工作台",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
+      }
+    </script>
     <link rel="stylesheet" href="style.css" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
   </head>
@@ -156,8 +197,17 @@
             ><button id="exportSourceSvg">↓ SVG 原始曲线</button
             ><button id="exportPointsPanel">↓ CSV 原始坐标</button>
           </div>
+          <label class="inline-field"
+            >PNG 导出倍率
+            <select id="pngScale" aria-label="PNG 导出倍率">
+              <option value="1">1×</option>
+              <option value="2" selected>2×</option>
+              <option value="3">3×</option>
+            </select></label
+          >
           <p class="hint">
-            PNG 保存当前画面；SVG 保存透明背景的完整曲线。原始 SVG 和坐标 CSV 可重新导入。
+            PNG 保存当前画面，2×/3× 更清晰、文件更大；SVG 保存透明背景的完整曲线。原始 SVG 和坐标
+            CSV 可重新导入。
           </p>
           <h3>动画与分析</h3>
           <button id="recordPanel" class="wide">◉ 导出动画（WebM）</button
@@ -267,15 +317,37 @@
             <span class="eyebrow">THE EPICYCLE PLAYGROUND</span>
             <h1>用圆，画出一切<span>.</span></h1>
           </div>
-          <div class="status">
-            <i></i><span id="status" aria-live="polite">准备就绪</span
-            ><button id="cancelCompute" hidden>取消计算</button>
+          <div class="workspace-status">
+            <span id="saveState" class="save-state" aria-live="polite">未保存</span>
+            <div class="status">
+              <i></i><span id="status" aria-live="polite">准备就绪</span
+              ><button id="cancelCompute" hidden>取消计算</button>
+            </div>
           </div>
         </div>
         <div class="canvas-wrap" id="canvasWrap">
           <canvas id="stage" aria-label="傅里叶旋转圆与绘图画布">你的浏览器不支持 canvas。</canvas>
+          <div id="emptyState" class="empty-state" hidden>
+            <div class="empty-card">
+              <span class="eyebrow">EMPTY CANVAS</span>
+              <strong>先画一条曲线</strong>
+              <p>从左侧示例库挑一个，或切到手绘自己画一笔。</p>
+              <div class="empty-actions">
+                <button id="emptyDraw" class="primary">✎ 开始手绘</button>
+                <button id="emptyPicks">浏览示例</button>
+              </div>
+            </div>
+          </div>
           <div class="canvas-top">
-            <span id="curveName">心形 · HEART</span
+            <span
+              id="curveName"
+              class="curve-name"
+              contenteditable="true"
+              spellcheck="false"
+              role="textbox"
+              aria-label="项目名称，可编辑"
+              title="点击重命名"
+              >心形 · HEART</span
             ><span id="drawBadge" hidden>绘制中 · 点击「分解曲线」完成</span>
           </div>
           <div class="canvas-bottom">

@@ -1,12 +1,20 @@
 /* 渲染：坐标变换、主画布、频谱/信号分析与动画循环
  * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
+function updateEmptyState() {
+  const empty = $('emptyState');
+  if (!empty) return;
+  empty.hidden = !!state.strokes.length || state.drawing;
+}
 function updateStats() {
   const m = state.metrics || { energy: 0, rms: 0 };
   $('energy').textContent = (m.energy * 100).toFixed(2) + '%';
   $('energyBar').style.width = m.energy * 100 + '%';
   $('rms').textContent = m.rms.toFixed(3);
-  $('curveName').textContent = state.name;
+  const nameEl = $('curveName');
+  // 用户正在改名时不要被计算结果覆盖。
+  if (document.activeElement !== nameEl) nameEl.textContent = state.name;
+  updateEmptyState();
   $('canvasInfo').textContent =
     state.samples.length + ' SAMPLES · ' + state.selected.length + ' VECTORS';
   $('coeffBody').replaceChildren(

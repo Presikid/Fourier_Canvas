@@ -63,13 +63,24 @@ function expandStoredProject(data) {
   });
   return { ...data, compact: false, strokes };
 }
+function setSaveState(text, isError = false) {
+  const el = $('saveState');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('error', isError);
+  el.classList.toggle('saved', !isError && text.startsWith('已保存'));
+}
 function scheduleSave() {
   clearTimeout(saveTimer);
+  setSaveState('保存中…');
   saveTimer = setTimeout(() => {
     try {
       localStorage.setItem('fourier-studio-project', JSON.stringify(compactProject(project())));
+      const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      setSaveState('已保存 ' + time);
     } catch (e) {
       // 配额不足或隐私模式：保留旧存档，只提示一次。
+      setSaveState('自动保存失败', true);
       if ($('status').textContent !== '自动保存不可用（浏览器存储不足）')
         $('status').textContent = '自动保存不可用（浏览器存储不足）';
     }

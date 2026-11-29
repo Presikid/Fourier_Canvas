@@ -5,17 +5,47 @@ $('saveProject').onclick = () => {
   download(JSON.stringify(project(), null, 2), 'fourier-project.json', 'application/json');
   toast('项目已导出，可在导入栏重新打开');
 };
-$('exportPng').onclick = () => {
-  draw();
-  stage.toBlob((blob) => {
-    if (blob) {
-      download(blob, 'fourier-art.png');
-      toast('PNG 图片已导出');
-    } else toast('图片导出失败');
-  }, 'image/png');
-};
+function exportPngAtScale() {
+  if (!state.samples.length) {
+    toast('请先完成曲线分解');
+    return;
+  }
+  if (state.calculating || state.exporting) {
+    toast('请等待当前任务完成');
+    return;
+  }
+  if (!stage.toBlob) {
+    toast('此浏览器不支持 PNG 导出');
+    return;
+  }
+  const scale = Math.max(1, Math.min(3, Math.round(Number($('pngScale')?.value) || 1)));
+  const oldDpr = dpr;
+  const restore = () => {
+    dpr = oldDpr;
+    resize();
+    state.dirty = true;
+  };
+  try {
+    // 临时提高 backing store 分辨率再绘制，导出的是真正的矢量重绘结果，不是放大位图。
+    dpr = scale;
+    stage.width = Math.round(width * dpr);
+    stage.height = Math.round(height * dpr);
+    draw();
+    stage.toBlob((blob) => {
+      restore();
+      if (blob) {
+        download(blob, 'fourier-art-' + scale + 'x.png');
+        toast('PNG 已导出（' + scale + '×）');
+      } else toast('图片导出失败');
+    }, 'image/png');
+  } catch (e) {
+    restore();
+    toast('PNG 导出失败：' + e.message);
+  }
+}
+$('exportPng').onclick = exportPngAtScale;
 $('exportProject').onclick = () => $('saveProject').click();
-$('exportPngPanel').onclick = () => $('exportPng').click();
+$('exportPngPanel').onclick = exportPngAtScale;
 $('exportSvgPanel').onclick = () => $('exportSvg').click();
 $('exportPointsPanel').onclick = () => $('exportPoints').click();
 $('exportCsvPanel').onclick = () => $('exportCsv').click();
