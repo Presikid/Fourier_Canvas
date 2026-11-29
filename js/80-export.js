@@ -1,5 +1,5 @@
 /* 导出与录制：PNG/SVG/CSV/项目、WebM 录制
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 $('saveProject').onclick = () => {
   download(JSON.stringify(project(), null, 2), 'fourier-project.json', 'application/json');

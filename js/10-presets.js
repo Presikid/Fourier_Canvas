@@ -1,5 +1,5 @@
 /* 预设：示例定义、缩略图、预设激活与参数曲线生成
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 // 图2 的 62 万字符坐标数据不在首屏加载：点它时才注入 detail-preset.js。
 // thumb 是一段降采样后的内联预览路径，避免网格里出现空卡片。

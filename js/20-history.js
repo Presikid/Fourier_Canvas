@@ -1,5 +1,5 @@
 /* 历史：快照、撤销/重做与来源切换
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 // 笔画数组按“写时复制”更新（见 60-input.js 的 pointerdown/pointerEnd），
 // 因此快照可以直接持有引用，不必每次 JSON 深拷贝整张图（图2 有 554 笔、2.8 万点）。

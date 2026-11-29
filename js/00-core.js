@@ -1,5 +1,5 @@
 /* 核心：全局状态、画布句柄、常量、通用工具（DOM/提示/主题/尺寸）
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 /* Fourier Studio — browser-local application */
 'use strict';

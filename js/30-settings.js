@@ -1,5 +1,5 @@
 /* 设置：采样范围、控件同步、标签页与设置绑定
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 function parseSampleBound(value) {
   if (value === '' || value === null || value === undefined) throw Error('采样范围不能为空');
@@ -112,6 +112,23 @@ function tab(name) {
   }
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => tab(b.dataset.tab)));
+// tablist 的左右方向键/Home/End 导航（ARIA tabs 惯例）。
+const tabList = document.querySelector?.('.tabs[role="tablist"]');
+if (tabList)
+  tabList.addEventListener('keydown', (e) => {
+    const buttons = [...tabList.querySelectorAll('[data-tab]')];
+    const index = buttons.findIndex((b) => b === e.target);
+    if (index < 0) return;
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (index + 1) % buttons.length;
+    else if (e.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = buttons.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    buttons[next].focus();
+    buttons[next].click();
+  });
 $('sampleNumber').onchange = () => applySampling($('sampleNumber').value);
 $('sampleMin').onchange = applySampleBounds;
 $('sampleMax').onchange = applySampleBounds;

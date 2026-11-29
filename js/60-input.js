@@ -1,5 +1,5 @@
 /* 输入：指针/滚轮、播放控制、快捷键、主题与重置
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 function setDrawing(value) {
   if (state.recording && value) {

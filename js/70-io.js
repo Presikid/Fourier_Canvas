@@ -1,5 +1,5 @@
 /* 导入与存档：项目校验、CSV/SVG/文字轮廓、自动保存
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 function download(data, name, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type }),

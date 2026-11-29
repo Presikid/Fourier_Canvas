@@ -1,6 +1,13 @@
 /* 启动：恢复上次项目并进入动画循环
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
+function backupSavedProject(saved) {
+  try {
+    localStorage.setItem('fourier-studio-project-backup', saved);
+  } catch (ignored) {
+    // 配额不足时只能放弃备份，但仍继续启动，避免卡在这里。
+  }
+}
 function restoreSavedProject(saved) {
   if (!saved) return false;
   let parsed;
@@ -8,15 +15,14 @@ function restoreSavedProject(saved) {
     parsed = JSON.parse(saved);
   } catch (e) {
     // 保留原始数据再继续，避免随后自动保存把损坏内容彻底盖掉。
-    try {
-      localStorage.setItem('fourier-studio-project-backup', saved);
-    } catch (ignored) {}
+    backupSavedProject(saved);
     toast('上次项目的存档已损坏，已保留备份并以默认项目启动');
     return false;
   }
   try {
     const p = validateProject(parsed);
     if (!p.strokes.length) {
+      backupSavedProject(saved);
       toast('上次项目没有可用笔画，已保留存档并以默认项目启动');
       return false;
     }
@@ -32,9 +38,7 @@ function restoreSavedProject(saved) {
     state.playing = !state.preview && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     return true;
   } catch (e) {
-    try {
-      localStorage.setItem('fourier-studio-project-backup', saved);
-    } catch (ignored) {}
+    backupSavedProject(saved);
     toast('上次项目的格式不兼容，已保留备份并以默认项目启动');
     return false;
   }

@@ -1,5 +1,5 @@
 /* 计算：后台 Worker 任务、取消与结果应用
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 // 分析/选择与导出是两类任务，分别用 state.calculating / state.exporting 记账。
 // 这样“导出中调整参数”不会静默把导出结果吞掉，导出按钮的禁用状态也一致。
@@ -26,6 +26,7 @@ const recordButtonIds = ['record', 'recordPanel'];
 function updateBusyControls() {
   const blocked = state.calculating || state.exporting || state.recording;
   $('cancelCompute').hidden = !state.calculating;
+  $('status').setAttribute('aria-busy', String(state.calculating || state.exporting));
   for (const id of exportButtonIds) {
     const el = $(id);
     if (el) el.disabled = blocked;
@@ -217,7 +218,7 @@ function choose() {
   sendTransform('select');
 }
 $('cancelCompute').onclick = () => {
-  stopWorker();
+  stopWorker('导出已取消：计算已停止');
   clearResult();
   busy(false, '已取消；调整采样点数或点击“分解并播放”重新计算');
 };

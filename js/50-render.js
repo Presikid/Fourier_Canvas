@@ -1,5 +1,5 @@
 /* 渲染：坐标变换、主画布、频谱/信号分析与动画循环
- * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
+ * Fourier Canvas · 经典脚本模块，加载顺序见 index.html，勿单独调换。
  */
 function updateStats() {
   const m = state.metrics || { energy: 0, rms: 0 };
