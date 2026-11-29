@@ -26,6 +26,10 @@ $('exportSourceSvg').onclick = () => {
     return;
   }
   const points = state.strokes.flat();
+  if (!points.length) {
+    toast('当前没有可导出的坐标点');
+    return;
+  }
   let minX = Infinity,
     minY = Infinity,
     maxX = -Infinity,
@@ -58,21 +62,34 @@ $('exportSourceSvg').onclick = () => {
 };
 function exportComputed(kind) {
   if (state.calculating) {
-    toast('请等待计算完成');
+    toast('请等待当前计算完成');
+    return;
+  }
+  if (state.exporting) {
+    toast('正在生成导出文件，请稍候');
     return;
   }
   if (!state.all.length) {
     toast('请先完成曲线分解');
     return;
   }
-  try {
-    if (fallbackEngine) {
+  if (fallbackEngine) {
+    try {
       const file = fallbackEngine.exportFile(kind, state.settings);
       download(file.text, file.name, file.mime);
-      return;
+    } catch (e) {
+      toast('导出失败：' + e.message);
     }
+    return;
+  }
+  if (!workerReady || !transformWorker) {
+    // Worker 可能因为崩溃被 stopWorker 置空；此时 state.all 仍是旧数据，不能直接 postMessage。
+    toast('后台计算未就绪，请先重新分解曲线');
+    return;
+  }
+  try {
     exportJob = ++jobId;
-    busy(true, '正在后台生成导出文件…');
+    setExporting(true, '正在后台生成导出文件…');
     transformWorker.postMessage({
       id: exportJob,
       type: 'export',
@@ -80,13 +97,18 @@ function exportComputed(kind) {
       style: { ...state.settings },
     });
   } catch (e) {
-    busy(false, '导出失败');
-    toast(e.message);
+    exportJob = 0;
+    setExporting(false, '导出失败');
+    toast('导出失败：' + e.message);
   }
 }
 $('exportSvg').onclick = () => exportComputed('svg');
 $('exportCsv').onclick = () => exportComputed('csv');
 $('exportPoints').onclick = () => {
+  if (!state.strokes.length) {
+    toast('请先添加曲线');
+    return;
+  }
   download(
     'x,y\n' + state.strokes.map((s) => s.map((p) => p.x + ',' + p.y).join('\n')).join('\n\n'),
     'fourier-points.csv',
@@ -111,6 +133,7 @@ function stopRecording() {
   $('record').textContent = '◉ 录制一周期 WebM';
   $('recordPanel').textContent = '◉ 导出动画（WebM）';
   $('recordHint').textContent = '录制旋转圆动画；需浏览器支持 MediaRecorder。';
+  updateBusyControls();
 }
 $('record').onclick = () => {
   if (state.recording) {
@@ -140,14 +163,16 @@ $('record').onclick = () => {
       if (e.data.size) state.recordChunks.push(e.data);
     };
     rec.onstop = () => {
+      if (state.recorder === rec) state.recorder = null;
+      if (state.recording) stopRecording();
       download(new Blob(state.recordChunks, { type: mime }), 'fourier-animation.webm');
       stream.getTracks().forEach((t) => t.stop());
       toast('动画已导出');
-      state.recorder = null;
     };
     rec.onerror = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (state.recording) stopRecording();
       toast('动画录制失败');
-      stopRecording();
     };
     state.recorder = rec;
     state.recording = true;

@@ -7,7 +7,10 @@ function download(data, name, type) {
     a = document.createElement('a');
   a.href = url;
   a.download = name;
+  // Safari 需要锚点在文档里才会触发下载。
+  document.body.append(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 function project() {
@@ -17,6 +20,14 @@ function project() {
     name: state.name,
     strokes: state.strokes,
     settings: state.settings,
+    // 视口/播放状态是附加信息；旧版本会忽略，不影响导入兼容性。
+    view: {
+      t: state.t,
+      preview: !!state.preview,
+      direction: state.direction,
+      zoom: state.zoom,
+      pan: state.pan,
+    },
   };
 }
 function scheduleSave() {
@@ -25,11 +36,23 @@ function scheduleSave() {
     try {
       localStorage.setItem('fourier-studio-project', JSON.stringify(project()));
     } catch (e) {
-      $('status').textContent = '自动保存不可用';
+      // 配额不足或隐私模式：保留旧存档，只提示一次。
+      if ($('status').textContent !== '自动保存不可用（浏览器存储不足）')
+        $('status').textContent = '自动保存不可用（浏览器存储不足）';
     }
-  }, 500);
+  }, 600);
+}
+// 多标签页：只提示，不自动覆盖别人的编辑。
+window.addEventListener?.('storage', (e) => {
+  if (e.key === 'fourier-studio-project' && e.newValue)
+    $('status').textContent = '另一个标签页更新了项目；刷新页面可载入最新内容';
+});
+const SPEED_OPTIONS = [0.1, 0.25, 0.5, 1, 2, 4];
+function nearest(value, options) {
+  return options.reduce((best, v) => (Math.abs(v - value) < Math.abs(best - value) ? v : best));
 }
 function validateProject(data) {
+  if (!data || typeof data !== 'object') throw Error('项目数据为空');
   if (
     data.format !== 'fourier-studio' ||
     data.version !== 1 ||
@@ -53,7 +76,7 @@ function validateProject(data) {
         throw Error('项目包含无效坐标');
       return { x: p.x, y: p.y };
     });
-  });
+  }).filter((s) => s.length > 1);
   const settings = { ...defaults };
   for (const [k, value] of Object.entries(data.settings || {})) {
     if (!(k in defaults)) continue;
@@ -74,17 +97,33 @@ function validateProject(data) {
   }
   if (settings.samples < SAMPLE_MIN || settings.samples > SAMPLE_MAX) settings.samples = 512;
   settings.samples = sampleCount(settings.samples, bounds);
-  settings.harmonics = Math.max(1, Math.min(settings.samples, Math.round(settings.harmonics)));
-  settings.speed = Math.max(0.1, Math.min(4, settings.speed));
-  settings.lineWidth = Math.max(0.5, Math.min(6, settings.lineWidth));
-  settings.circleOpacity = Math.max(0, Math.min(80, settings.circleOpacity));
+  settings.harmonics = Math.max(1, Math.min(settings.samples, Math.round(settings.harmonics) || 1));
+  settings.speed = nearest(Math.max(0.1, Math.min(4, settings.speed)), SPEED_OPTIONS);
+  settings.lineWidth = Math.round(Math.max(0.5, Math.min(6, settings.lineWidth)) * 2) / 2;
+  settings.circleOpacity = Math.round(Math.max(0, Math.min(80, settings.circleOpacity)));
   if (!['amplitude', 'frequency'].includes(settings.sort)) settings.sort = 'amplitude';
   if (!['solid', 'trail', 'rainbow'].includes(settings.traceMode)) settings.traceMode = 'solid';
   if (!/^#[0-9a-f]{6}$/i.test(settings.color)) settings.color = defaults.color;
+  // 视口附加信息做范围校验，避免导入文件把画面挪到看不见的地方。
+  const view = data.view && typeof data.view === 'object' ? data.view : {};
+  const viewT = Number(view.t);
+  const viewZoom = Number(view.zoom);
+  const panX = Number(view.pan?.x);
+  const panY = Number(view.pan?.y);
   return {
     strokes,
     settings,
     name: typeof data.name === 'string' ? data.name.slice(0, 80) : '导入项目',
+    view: {
+      t: Number.isFinite(viewT) ? Math.max(0, Math.min(1, viewT)) : 0,
+      preview: view.preview === true,
+      direction: view.direction === -1 ? -1 : 1,
+      zoom: Number.isFinite(viewZoom) ? Math.max(0.2, Math.min(8, viewZoom)) : 1,
+      pan: {
+        x: Number.isFinite(panX) ? Math.max(-1e6, Math.min(1e6, panX)) : 0,
+        y: Number.isFinite(panY) ? Math.max(-1e6, Math.min(1e6, panY)) : 0,
+      },
+    },
   };
 }
 function readCsv(text) {
@@ -118,10 +157,13 @@ function readCsv(text) {
   if (!strokes.length) throw Error('CSV 中没有有效曲线');
   return strokes;
 }
+const MAX_SVG_SUBPATHS = 2000;
 function splitPath(d) {
   // Each M/m begins an independent pen stroke. Resolve relative move origins
   // against the preceding subpath endpoint before copying it into a new path.
+  if (d.length > 200000) throw Error('SVG 单条路径过长，请简化后导入');
   const chunks = d.match(/[Mm][^Mm]*/g) || [];
+  if (chunks.length > MAX_SVG_SUBPATHS) throw Error('SVG 子路径过多（上限 2000）');
   let x = 0,
     y = 0;
   const paths = [];
@@ -170,7 +212,8 @@ function readSvg(text) {
   };
   let shapes = 0;
   const elements = [];
-  function walk(source, parent, skip = false) {
+  function walk(source, parent, depth = 0) {
+    if (depth > 200) throw Error('SVG 分组嵌套过深');
     for (const el of source.children) {
       const name = el.localName;
       if (['defs', 'clipPath', 'mask', 'symbol', 'pattern'].includes(name)) continue;
@@ -179,9 +222,8 @@ function readSvg(text) {
         const t = el.getAttribute('transform');
         if (t && /^[a-zA-Z0-9()\s,+.eE-]+$/.test(t)) g.setAttribute('transform', t);
         parent.append(g);
-        walk(el, g);
+        walk(el, g, depth + 1);
       } else if (attrs[name]) {
-        if (++shapes > 1000) throw Error('SVG 图形过多（上限 1000）');
         let list;
         if (name === 'path') {
           const d = el.getAttribute('d') || '';
@@ -195,6 +237,8 @@ function readSvg(text) {
           }
           list = [node];
         }
+        shapes += list.length;
+        if (shapes > 2000) throw Error('SVG 图形过多（上限 2000）');
         for (const node of list) {
           const t = el.getAttribute('transform');
           if (t && /^[a-zA-Z0-9()\s,+.eE-]+$/.test(t)) node.setAttribute('transform', t);
@@ -257,11 +301,16 @@ async function importFile(file) {
       state.strokes = p.strokes;
       state.settings = p.settings;
       state.name = p.name;
-      state.zoom = 1;
-      state.pan = { x: 0, y: 0 };
+      state.zoom = p.view.zoom;
+      state.pan = { ...p.view.pan };
+      state.t = p.view.t;
+      state.preview = p.view.preview;
+      state.direction = p.view.direction;
+      $('direction').textContent = state.direction === 1 ? '正向 →' : '反向 ←';
       setDrawing(false);
       settingUI();
       compute();
+      scheduleSave();
     } else if (ext === 'svg') changeSource(readSvg(text), file.name);
     else if (ext === 'csv') changeSource(readCsv(text), file.name);
     else throw Error('请选择 SVG、JSON 或 CSV 文件');
@@ -344,7 +393,8 @@ $('textGenerate').onclick = () => {
         strokes.push(stroke.filter((_, i) => i % 2 === 0 || i === stroke.length - 1));
     }
     if (!strokes.length) throw Error('没有提取到文字轮廓');
-    strokes.sort((a, b) => Math.min(...a.map((p) => p.x)) - Math.min(...b.map((p) => p.x)));
+    const minX = (stroke) => stroke.reduce((min, p) => Math.min(min, p.x), Infinity);
+    strokes.sort((a, b) => minX(a) - minX(b));
     changeSource(strokes, '文字 · ' + text);
     toast('已提取 ' + strokes.length + ' 条轮廓');
   } catch (e) {

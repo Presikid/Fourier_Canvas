@@ -99,8 +99,10 @@ function boot(deferred = false) {
           this.onmessage({ data: { id: data.id, type: data.type, error: e.message } });
         }
       };
-      if (deferred) this.jobs.push(work);
-      else work();
+      if (deferred) {
+        work.message = data;
+        this.jobs.push(work);
+      } else work();
     }
   }
   const context = {
@@ -167,6 +169,7 @@ function boot(deferred = false) {
     blobs,
     workers,
     flush: () => workers.at(-1).jobs.shift()?.(),
+    lastJobs: () => workers.at(-1).jobs,
     run: (code) => vm.runInContext(code, context),
     event: (id, event) => listeners.get(id + ':' + event)?.(),
     frame: (now) => raf(now),
@@ -373,4 +376,51 @@ test('detailed image preset preserves 554 strokes, 28819 points and full Fourier
   app.els.get('exportCsv').click();
   const csv = await app.blobs.at(-1).text();
   assert.equal(csv.split('\n').length, 131073);
+});
+
+test('export is not silently cancelled by a pending settings change', () => {
+  const app = boot(true);
+  app.flush(); // 启动时的分析
+  app.els.get('exportSvg').click();
+  assert.equal(app.run('state.exporting'), true);
+  app.els.get('harmonicNumber').value = 64;
+  app.els.get('harmonicNumber').onchange(); // 导出之后排一个 select
+  app.flush(); // 先跑导出
+  assert.equal(app.blobs.length, 1, '导出文件必须真的产生');
+  assert.equal(app.run('state.exporting'), false);
+  assert.equal(app.els.get('status').textContent, '文件已导出');
+});
+
+test('export after a worker failure gives a Chinese hint instead of a raw TypeError', () => {
+  const app = boot();
+  app.run('stopWorker()');
+  app.els.get('exportSvg').click();
+  assert.match(app.els.get('toast').textContent, /后台计算未就绪/);
+  assert.doesNotMatch(app.els.get('toast').textContent, /Cannot read/);
+  assert.equal(app.run('state.exporting'), false);
+});
+
+test('selection changes during an analysis coalesce into one select instead of restarting it', () => {
+  const app = boot(true); // 分析任务还在队列里
+  app.els.get('harmonicNumber').value = 64;
+  app.els.get('harmonicNumber').onchange();
+  app.els.get('harmonicNumber').value = 32;
+  app.els.get('harmonicNumber').onchange();
+  assert.equal(app.run('pendingSelect'), true);
+  assert.equal(app.lastJobs().length, 1, '不应为每次拖动排一次整图重算');
+  app.flush();
+  assert.equal(app.run('pendingSelect'), false);
+  const jobs = app.lastJobs();
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].message.type, 'select');
+});
+
+test('project validation snaps values to the controls that render them', () => {
+  const app = boot();
+  const settings = app.run(
+    "validateProject({format:'fourier-studio',version:1,strokes:[[{x:0,y:0},{x:1,y:1}]],settings:{speed:0.3,lineWidth:2.3,circleOpacity:25.7}}).settings",
+  );
+  assert.equal(settings.speed, 0.25);
+  assert.equal(settings.lineWidth, 2.5);
+  assert.equal(settings.circleOpacity, 26);
 });

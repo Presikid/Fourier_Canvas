@@ -29,6 +29,8 @@ $('analyze').onclick = () => {
     toast('请先在画布上绘制曲线');
     return;
   }
+  // 归一化会改写坐标；先记一步历史，撤销才能回到绘制时的原始坐标。
+  remember();
   state.strokes = F.normalize(state.strokes);
   setDrawing(false);
   state.zoom = 1;
@@ -36,6 +38,7 @@ $('analyze').onclick = () => {
   compute();
   state.playing = true;
   settingUI();
+  scheduleSave();
 };
 $('clearInput').onclick = () => {
   remember();
@@ -47,12 +50,15 @@ $('clearInput').onclick = () => {
 stage.onpointerdown = (e) => {
   if (state.recording) return;
   if (e.button !== 0 && e.button !== 1) return;
+  if (e.button === 1) e.preventDefault(); // 中键拖动平移，阻止浏览器自动滚动
   stage.setPointerCapture(e.pointerId);
   if (state.drawing && !e.shiftKey) {
     remember();
     const p = world(e);
-    state.activeStroke = [p];
-    state.strokes.push(state.activeStroke);
+    const stroke = [p];
+    state.activeStroke = stroke;
+    // 写时复制：历史快照共享旧数组，不能原地 push。
+    state.strokes = [...state.strokes, stroke];
     state.name = '自由绘制';
   } else if (e.shiftKey || e.button === 1)
     dragging = { x: e.clientX, y: e.clientY, px: state.pan.x, py: state.pan.y };
@@ -74,8 +80,9 @@ stage.onpointermove = (e) => {
 };
 function pointerEnd() {
   if (state.activeStroke) {
-    if (state.activeStroke.length < 2) state.strokes.pop();
+    if (state.activeStroke.length < 2) state.strokes = state.strokes.slice(0, -1);
     state.activeStroke = null;
+    state.dirty = true;
     scheduleSave();
   }
   dragging = null;
@@ -153,26 +160,32 @@ document.addEventListener('keydown', (e) => {
     $('guide').open
   )
     return;
+  // 撤销/重做是唯一允许带修饰键的快捷键；其余单键快捷键不能抢 Ctrl+F / Ctrl+R 等浏览器动作。
+  if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === 'z') {
+    e.preventDefault();
+    e.shiftKey ? redo() : undo();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat) return;
   if (e.code === 'Space') {
     e.preventDefault();
     togglePlay();
+    return;
   }
-  if (e.key.toLowerCase() === 'r') $('restart').click();
-  if (e.key.toLowerCase() === 'd') $('drawMode').click();
-  if (e.key.toLowerCase() === 'f') fullscreen();
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-    e.preventDefault();
-    e.shiftKey ? redo() : undo();
-  }
+  const key = e.key?.toLowerCase();
+  if (key === 'r') $('restart').click();
+  else if (key === 'd') $('drawMode').click();
+  else if (key === 'f') fullscreen();
 });
 $('theme').onclick = () => {
-  document.body.classList.toggle('light');
+  const light = document.body.classList.toggle('light');
+  $('theme').setAttribute('aria-pressed', String(light));
   try {
-    localStorage.setItem(
-      'fourier-studio-theme',
-      document.body.classList.contains('light') ? 'light' : 'dark',
-    );
-  } catch (e) {}
+    localStorage.setItem('fourier-studio-theme', light ? 'light' : 'dark');
+  } catch (e) {
+    // 隐私模式下 localStorage 可能被禁用；主题只影响当前会话。
+  }
   colors();
   state.dirty = true;
   analysisDirty = true;

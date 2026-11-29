@@ -1,9 +1,15 @@
 /* 设置：采样范围、控件同步、标签页与设置绑定
  * Fourier Canvas · 由 app.js 拆分；加载顺序见 index.html，勿单独调换。
  */
+function parseSampleBound(value) {
+  if (value === '' || value === null || value === undefined) throw Error('采样范围不能为空');
+  const n = Number(value);
+  if (!Number.isFinite(n)) throw Error('采样范围必须是数字');
+  return Math.max(SAMPLE_MIN, Math.min(SAMPLE_MAX, Math.round(n)));
+}
 function sampleBounds(min, max) {
-  min = Math.max(SAMPLE_MIN, Math.min(SAMPLE_MAX, Math.round(Number(min)) || SAMPLE_MIN));
-  max = Math.max(SAMPLE_MIN, Math.min(SAMPLE_MAX, Math.round(Number(max)) || SAMPLE_MAX));
+  min = parseSampleBound(min);
+  max = parseSampleBound(max);
   if (min > max) throw Error('最小值不能大于最大值');
   const low = 2 ** Math.ceil(Math.log2(min)),
     high = 2 ** Math.floor(Math.log2(max));
@@ -79,17 +85,31 @@ function settingUI() {
   $('harmonicNumber').max = state.settings.samples;
   $('harmonicNumber').value = state.settings.harmonics;
   $('harmonicsLabel').value = state.settings.harmonics;
+  $('harmonicsLabel').textContent = state.settings.harmonics + ' 根';
   $('widthLabel').value = state.settings.lineWidth + ' px';
   $('opacityLabel').value = state.settings.circleOpacity + '%';
-  $('play').textContent = state.playing ? 'Ⅱ' : '▶';
+  const play = $('play');
+  play.textContent = state.playing ? 'Ⅱ' : '▶';
+  play.setAttribute('aria-label', state.playing ? '暂停' : '播放');
+  // “自动选择向量”开启时手动滑块不生效，直接禁用，避免拖了又弹回去。
+  const locked = state.recording || (state.lockedControls && state.lockedControls.length);
+  if (!locked) {
+    $('harmonics').disabled = state.settings.autoEnergy;
+    $('harmonicNumber').disabled = state.settings.autoEnergy;
+  }
 }
 function tab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => {
     const active = b.dataset.tab === name;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', String(active));
+    b.tabIndex = active ? 0 : -1;
   });
-  for (const id of ['presets', 'draw', 'import', 'export']) $('tab-' + id).hidden = id !== name;
+  for (const id of ['presets', 'draw', 'import', 'export']) {
+    const panel = $('tab-' + id);
+    panel.hidden = id !== name;
+    panel.setAttribute('role', 'tabpanel');
+  }
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => tab(b.dataset.tab)));
 $('sampleNumber').onchange = () => applySampling($('sampleNumber').value);
@@ -97,7 +117,8 @@ $('sampleMin').onchange = applySampleBounds;
 $('sampleMax').onchange = applySampleBounds;
 $('sampleSlider').oninput = () => applySampling(2 ** Number($('sampleSlider').value), true);
 $('sampleSlider').onchange = () => applySampling(2 ** Number($('sampleSlider').value));
-const recomputeKeys = new Set(['samples', 'closed']),
+// 需要整张图重算 vs. 只需要重新选择向量的设置项。
+const recomputeKeys = new Set(['closed']),
   selectionKeys = new Set(['sort', 'autoEnergy']);
 for (const id of Object.keys(defaults)) {
   if (['sampleMin', 'sampleMax'].includes(id)) continue;
@@ -107,16 +128,8 @@ for (const id of Object.keys(defaults)) {
       applySampling(el.value);
       return;
     }
-    state.settings[id] =
-      el.type === 'checkbox'
-        ? el.checked
-        : el.type === 'range' || el.type === 'number' || ['samples', 'speed'].includes(id)
-          ? Number(el.value)
-          : el.value;
-    if (id === 'samples') {
-      state.settings.harmonics = Math.min(state.settings.harmonics, state.settings.samples);
-      settingUI();
-    }
+    const numeric = el.type === 'range' || el.type === 'number' || id === 'speed';
+    state.settings[id] = el.type === 'checkbox' ? el.checked : numeric ? Number(el.value) : el.value;
     if (id === 'harmonics') {
       $('harmonicNumber').value = state.settings.harmonics;
       $('harmonicsLabel').value = state.settings.harmonics;

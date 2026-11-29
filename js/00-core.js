@@ -55,6 +55,7 @@ const state = {
   recordChunks: [],
   recording: false,
   recordElapsed: 0,
+  exporting: false,
   dirty: true,
 };
 let width = 0,
@@ -82,6 +83,12 @@ function colors() {
   for (const k of ['bg', 'canvas', 'text', 'muted', 'accent', 'grid', 'line', 'purple'])
     themeColors[k] = css.getPropertyValue('--' + k).trim();
 }
+function resizeSpectrum() {
+  const sr = spectrum.getBoundingClientRect();
+  if (!sr.width || !sr.height) return;
+  spectrum.width = Math.round(sr.width * dpr);
+  spectrum.height = Math.round(sr.height * dpr);
+}
 function resize() {
   const r = stage.getBoundingClientRect();
   width = r.width;
@@ -89,17 +96,15 @@ function resize() {
   dpr = Math.min(devicePixelRatio || 1, 2);
   stage.width = Math.round(width * dpr);
   stage.height = Math.round(height * dpr);
-  const sr = spectrum.getBoundingClientRect();
-  if (sr.width && sr.height) {
-    spectrum.width = Math.round(sr.width * dpr);
-    spectrum.height = Math.round(sr.height * dpr);
-  }
+  resizeSpectrum();
   colors();
   analysisDirty = true;
   state.dirty = true;
 }
+// 主画布尺寸变化做完整重建；频谱画布变化只重设它自己，避免重复重建主画布。
 new ResizeObserver(resize).observe($('canvasWrap'));
 new ResizeObserver(() => {
   analysisDirty = true;
-  resize();
+  resizeSpectrum();
+  state.dirty = true;
 }).observe($('spectrum'));

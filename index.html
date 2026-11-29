@@ -29,12 +29,47 @@
       <aside class="left panel">
         <div class="panel-title"><span>01 / 输入曲线</span><small>CREATE</small></div>
         <div class="tabs" role="tablist" aria-label="输入方式">
-          <button class="active" data-tab="presets" role="tab" aria-selected="true">示例库</button
-          ><button data-tab="draw" role="tab" aria-selected="false">手绘</button
-          ><button data-tab="import" role="tab" aria-selected="false">导入</button
-          ><button data-tab="export" role="tab" aria-selected="false">导出</button>
+          <button
+            class="active"
+            id="tabbtn-presets"
+            data-tab="presets"
+            role="tab"
+            aria-selected="true"
+            aria-controls="tab-presets"
+          >
+            示例库</button
+          ><button
+            id="tabbtn-draw"
+            data-tab="draw"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-draw"
+          >
+            手绘</button
+          ><button
+            id="tabbtn-import"
+            data-tab="import"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-import"
+          >
+            导入</button
+          ><button
+            id="tabbtn-export"
+            data-tab="export"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-export"
+          >
+            导出
+          </button>
         </div>
-        <section id="tab-presets" class="tab-content">
+        <section
+          id="tab-presets"
+          class="tab-content"
+          role="tabpanel"
+          aria-labelledby="tabbtn-presets"
+        >
           <p class="muted">选一条曲线，观察它被重新画出。</p>
           <div id="presets" class="preset-grid"></div>
           <p class="hint">
@@ -55,7 +90,13 @@
           </div>
           <button id="generate" class="wide">生成参数曲线</button>
         </section>
-        <section id="tab-draw" class="tab-content" hidden>
+        <section
+          id="tab-draw"
+          class="tab-content"
+          role="tabpanel"
+          aria-labelledby="tabbtn-draw"
+          hidden
+        >
           <p class="muted">在中央画布拖动画线。每次抬笔形成一个笔画；触摸屏也可绘制。</p>
           <button id="drawMode" class="wide primary">✎ 开始绘制</button>
           <div class="two buttons">
@@ -68,7 +109,13 @@
           <label class="check"><input id="closed" type="checkbox" checked />闭合单笔曲线</label>
           <p class="hint">多笔画间的移动段会参与傅里叶分解，但可在输出中抬笔隐藏。</p>
         </section>
-        <section id="tab-import" class="tab-content" hidden>
+        <section
+          id="tab-import"
+          class="tab-content"
+          role="tabpanel"
+          aria-labelledby="tabbtn-import"
+          hidden
+        >
           <label class="drop" id="drop"
             >＋<strong>点击选择或拖入文件</strong><small>SVG / JSON 项目 / CSV 坐标</small
             ><input id="fileInput" type="file" accept=".svg,.json,.csv" hidden
@@ -92,7 +139,13 @@
           ><button id="textGenerate" class="wide">提取文字轮廓</button>
           <p class="hint">文字在本机绘制并提取像素边界，复杂汉字建议提高采样数。</p>
         </section>
-        <section id="tab-export" class="tab-content" hidden>
+        <section
+          id="tab-export"
+          class="tab-content"
+          role="tabpanel"
+          aria-labelledby="tabbtn-export"
+          hidden
+        >
           <p class="muted">保存为可继续编辑的项目，或导出图片、曲线和动画。</p>
           <button id="exportProject" class="wide primary">↓ 导出项目（JSON）</button>
           <p class="hint">包含原始笔画和全部绘图设置，可从“导入”页重新打开。</p>
@@ -178,7 +231,8 @@
           支持 128–262144 点。FFT 使用 2
           的整数次幂档位；输入的点数会向上取到可用档位。自定义范围内至少需包含一个档位。增加采样点能减小采样误差；恢复细节还需增加旋转向量数量。
         </p>
-        <label class="range-label">旋转向量数量 <output id="harmonicsLabel">80</output></label
+        <label class="range-label" for="harmonics"
+          >旋转向量数量 <output id="harmonicsLabel" for="harmonics">80 根</output></label
         ><input id="harmonics" type="range" min="1" max="512" value="80" />
         <div class="two">
           <label
@@ -219,7 +273,7 @@
           </div>
         </div>
         <div class="canvas-wrap" id="canvasWrap">
-          <canvas id="stage" aria-label="傅里叶旋转圆与绘图画布"></canvas>
+          <canvas id="stage" aria-label="傅里叶旋转圆与绘图画布">你的浏览器不支持 canvas。</canvas>
           <div class="canvas-top">
             <span id="curveName">心形 · HEART</span
             ><span id="drawBadge" hidden>绘制中 · 点击「分解曲线」完成</span>
@@ -267,10 +321,13 @@
               ><button data-analysis="coefficients">系数表</button>
             </div>
           </div>
-          <canvas id="spectrum" aria-label="频谱或时域信号图"></canvas>
+          <canvas id="spectrum" aria-label="频谱或时域信号图">你的浏览器不支持 canvas。</canvas>
           <div id="coeffTable" hidden>
             <div class="table-scroll">
               <table>
+                <caption class="visually-hidden">
+                  傅里叶系数表，按当前选择顺序显示前 100 项
+                </caption>
                 <thead>
                   <tr>
                     <th>k</th>
@@ -313,10 +370,12 @@
             ><input id="follow" type="checkbox" />镜头跟随笔尖 <span>◎</span></label
           >
         </div>
-        <label class="range-label">线条粗细 <output id="widthLabel">2 px</output></label
+        <label class="range-label" for="lineWidth"
+          >线条粗细 <output id="widthLabel" for="lineWidth">2 px</output></label
         ><input id="lineWidth" type="range" min=".5" max="6" step=".5" value="2" /><label
           class="range-label"
-          >圆环透明度 <output id="opacityLabel">25%</output></label
+          for="circleOpacity"
+          >圆环透明度 <output id="opacityLabel" for="circleOpacity">25%</output></label
         ><input id="circleOpacity" type="range" min="0" max="80" value="25" /><label
           >轨迹颜色<input id="color" type="color" value="#7df5ce" /></label
         ><label
@@ -372,7 +431,6 @@
     </dialog>
     <script src="math.js?v=worker-1"></script>
     <script src="preset-data.js"></script>
-    <script src="detail-preset.js"></script>
     <script src="js/00-core.js?v=1"></script>
     <script src="js/10-presets.js?v=1"></script>
     <script src="js/20-history.js?v=1"></script>
