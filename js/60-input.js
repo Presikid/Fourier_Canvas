@@ -16,6 +16,7 @@ function setDrawing(value) {
     tab('draw');
   }
   settingUI();
+  updateEmptyState();
   state.dirty = true;
 }
 $('drawMode').onclick = () => {
@@ -47,6 +48,41 @@ $('clearInput').onclick = () => {
   compute();
   setDrawing(true);
 };
+$('emptyDraw').onclick = () => {
+  tab('draw');
+  setDrawing(true);
+};
+$('emptyPicks').onclick = () => tab('presets');
+// 名称内联编辑：Enter 保存、Esc 还原，失焦保存。
+const nameEl = $('curveName');
+let nameBeforeEdit = state.name;
+nameEl.addEventListener('focus', () => {
+  nameBeforeEdit = state.name;
+  nameEl.classList.add('editing');
+});
+nameEl.addEventListener('blur', () => {
+  const value = nameEl.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
+  nameEl.classList.remove('editing');
+  if (value && value !== state.name) {
+    state.name = value;
+    scheduleSave();
+    toast('已重命名');
+  } else {
+    nameEl.textContent = state.name;
+  }
+  updateStats();
+});
+nameEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    nameEl.blur();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    state.name = nameBeforeEdit;
+    nameEl.textContent = state.name;
+    nameEl.blur();
+  }
+});
 stage.onpointerdown = (e) => {
   if (state.recording) return;
   if (e.button !== 0 && e.button !== 1) return;

@@ -602,3 +602,29 @@ test('SVG import rejects invalid path data and keeps the DOM whitelist', () => {
   });
   assert.throws(() => withText.run("readSvg('<svg/>')"));
 });
+
+test('empty state, rename and history buttons follow app state', () => {
+  const app = boot();
+  assert.equal(app.els.get('emptyState').hidden, true);
+  assert.equal(app.els.get('undo').disabled, true);
+  app.run('state.strokes = []; updateStats()');
+  assert.equal(app.els.get('emptyState').hidden, false);
+  app.run('setDrawing(true)');
+  assert.equal(app.els.get('emptyState').hidden, true);
+  app.run('setDrawing(false)');
+  app.els.get('curveName').textContent = '新名字';
+  app.event('curveName', 'blur');
+  assert.equal(app.run('state.name'), '新名字');
+  app.run('remember()');
+  assert.equal(app.els.get('undo').disabled, false);
+  app.run('undo()');
+  assert.equal(app.els.get('undo').disabled, true);
+  assert.equal(app.els.get('redo').disabled, false);
+});
+
+test('preset library includes the new parametric curves', () => {
+  const app = boot();
+  const ids = app.run('presetDefs.map((p) => p.id).join(",")');
+  for (const id of ['lemniscate', 'rose', 'astroid']) assert.match(ids, new RegExp(id));
+  assert.equal(app.run('presetDefs.length'), 13);
+});

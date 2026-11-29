@@ -52,6 +52,7 @@ function boot() {
   if (restored) compute();
   else activatePreset(presetDefs.find((p) => p.id === 'heart'));
   state.history = [];
+  updateHistoryButtons();
   colors();
   resize();
   requestAnimationFrame(frame);
@@ -59,5 +60,13 @@ function boot() {
     $('recordHint').textContent = '此浏览器不支持录制，建议使用新版 Chrome / Edge。';
     updateBusyControls();
   }
+  // 兜底：未捕获异常至少让用户看到，而不是静默停在半截状态。
+  window.addEventListener?.('error', (e) => {
+    if (e?.message) toast('发生错误：' + e.message);
+  });
+  window.addEventListener?.('unhandledrejection', (e) => {
+    const reason = e?.reason;
+    toast('操作失败：' + (reason?.message || reason || '未知错误'));
+  });
 }
 boot();

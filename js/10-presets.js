@@ -47,6 +47,33 @@ const presetDefs = [
     },
   },
   {
+    id: 'lemniscate',
+    name: '双纽线',
+    en: 'LEMNISCATE',
+    fn: (a) => {
+      const d = 1 + Math.sin(a) ** 2;
+      return { x: (260 * Math.cos(a)) / d, y: (260 * Math.sin(a) * Math.cos(a)) / d };
+    },
+  },
+  {
+    id: 'rose',
+    name: '玫瑰',
+    en: 'ROSE',
+    fn: (a) => {
+      const r = 240 * Math.sin(5 * a);
+      return { x: r * Math.cos(a), y: r * Math.sin(a) };
+    },
+  },
+  {
+    id: 'astroid',
+    name: '星形线',
+    en: 'ASTROID',
+    fn: (a) => ({
+      x: 240 * Math.cos(a) ** 3,
+      y: 240 * Math.sin(a) ** 3,
+    }),
+  },
+  {
     id: 'heart',
     name: '心形',
     en: 'HEART',
@@ -153,6 +180,8 @@ function loadDetailPreset() {
 }
 async function activatePreset(def) {
   if (def.lazy && !hasDetailPreset()) {
+    const card = document.querySelector?.('.preset[data-id="detail"]');
+    card?.classList.add('loading');
     try {
       $('status').textContent = '正在加载图2数据…';
       await loadDetailPreset();
@@ -160,6 +189,8 @@ async function activatePreset(def) {
       toast('图2 数据加载失败：' + e.message);
       $('status').textContent = '图2 数据加载失败';
       return;
+    } finally {
+      card?.classList.remove('loading');
     }
   }
   changeSource(presetStrokes(def), def.name + ' · ' + def.en, true);

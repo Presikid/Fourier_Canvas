@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 在线体验
+    url: https://presikid.github.io/Fourier_Canvas/
+    about: 先确认最新版本是否仍然存在该问题
+  - name: 使用指南
+    url: https://github.com/Presikid/Fourier_Canvas#使用指南
+    about: 快捷键、导入格式和导出说明
