@@ -30,7 +30,7 @@
 
 将本目录**内部的全部内容**放在仓库根目录，包括 `.github/workflows/pages.yml`，默认分支使用 `main`。
 
-仓库设置中进入 **Settings → Pages → Build and deployment → Source → GitHub Actions**。推送 `main` 后，工作流执行 JavaScript 语法检查和自动测试，再部署运行文件及预设轮廓资源。无需 npm 安装或打包。
+仓库设置中进入 **Settings → Pages → Build and deployment → Source → GitHub Actions**。PR 会运行格式/语法/自动测试校验；合并进 `main` 后才打包并部署运行文件及预设轮廓资源。无需 npm 安装或打包。
 
 所有资源使用相对路径，支持 `https://用户名.github.io/仓库名/`，也支持自定义域名。若默认分支不是 `main`，相应修改工作流触发分支。
 
@@ -156,7 +156,7 @@ npm run format       # 自动修复源码格式
 | tests/math.test.cjs | 独立 DFT 对比、重建、能量、采样测试 |
 | tests/worker.test.cjs | 真正的后台线程、缓冲区转移、主线程响应与导出检查 |
 | tests/app.test.cjs | DOM/Canvas 适配器下的启动与状态转换检查 |
-| .github/workflows/pages.yml | 验证并部署到 GitHub Pages |
+| .github/workflows/pages.yml | PR 校验；`main` 上验证并部署到 GitHub Pages |
 
 `js/` 目录按职责拆分，加载顺序固定（见 `index.html` 底部）；`js/00-core.js` 持有共享的 `state` 与 DOM 句柄。修改时保持顺序，或同步更新测试里的 `modules` 列表。脚本目前使用“经典脚本 + 全局词法作用域”而非 ES Module，这样 GitHub Pages 子路径、`file://` 打开与测试 vm 都不需要构建步骤。
 
