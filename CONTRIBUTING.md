@@ -16,7 +16,7 @@
 
 ```sh
 npm install       # 仅安装 Prettier，用于开发校验
-npm run verify    # 语法 + 格式 + 34 项自动测试
+npm run verify    # 语法 + 格式 + 36 项自动测试
 ```
 
 浏览器冒烟：

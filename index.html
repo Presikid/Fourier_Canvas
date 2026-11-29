@@ -158,13 +158,47 @@
           hidden
         >
           <label class="drop" id="drop"
-            >＋<strong>点击选择或拖入文件</strong><small>SVG / JSON 项目 / CSV 坐标</small
-            ><input id="fileInput" type="file" accept=".svg,.json,.csv" hidden
+            >＋<strong>点击选择或拖入文件</strong><small>SVG / JSON / CSV / PNG / JPG / WebP</small
+            ><input
+              id="fileInput"
+              type="file"
+              accept=".svg,.json,.csv,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp"
+              hidden
           /></label>
           <p class="hint">
             SVG 读取路径、圆、椭圆、折线和矩形，保留笔画；忽略文字、图片及 use 引用。CSV
-            格式：x,y，空行分隔笔画。
+            格式：x,y，空行分隔笔画。图片会在本机自动识别成线条。
           </p>
+          <div id="imagePanel" class="image-panel" hidden>
+            <div class="image-preview-wrap">
+              <img id="imagePreview" alt="待识别图片预览" />
+              <span id="imageMeta" class="image-meta"></span>
+            </div>
+            <label
+              >识别方式<select id="imageMode">
+                <option value="auto" selected>自动（推荐）</option>
+                <option value="lineart">线稿中心线</option>
+                <option value="edge">边缘轮廓</option>
+                <option value="silhouette">剪影轮廓</option>
+              </select></label
+            >
+            <label class="range-label">灵敏度 <output id="imageSensitivityLabel">50</output></label
+            ><input
+              id="imageSensitivity"
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              aria-label="图片识别灵敏度"
+            />
+            <label class="check"
+              ><input id="imageInvert" type="checkbox" />反转黑白（深底浅线时勾选）</label
+            >
+            <button id="imageRetrace" class="wide">重新识别并绘制</button>
+            <p class="hint">
+              只在本机处理；建议线稿、logo 或对比清晰的图片。复杂照片可先选“线稿边缘”再调灵敏度。
+            </p>
+          </div>
           <label
             >文字轮廓<input
               id="textInput"
@@ -511,6 +545,7 @@
     <script src="js/50-render.js?v=1"></script>
     <script src="js/60-input.js?v=1"></script>
     <script src="js/70-io.js?v=1"></script>
+    <script src="js/75-image.js?v=1"></script>
     <script src="js/80-export.js?v=1"></script>
     <script src="js/90-app.js?v=1"></script>
   </body>

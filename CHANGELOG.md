@@ -2,6 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的风格，版本号使用 SemVer。
 
+## [Unreleased]
+
+### Added
+
+- 图片导入与自动识别：PNG / JPG / WebP / GIF / BMP → 自动判断线稿/照片，支持线稿中心线（Otsu + Zhang-Suen）、边缘轮廓（Sobel）与剪影轮廓；可调灵敏度、反转和重新识别。
+- 导入图片后自动设置 8192 采样 / 1200 向量，并保留可编辑的项目。
+
 ## [1.0.0] - 2026-11-29
 
 首个“可维护 + 可展示”版本。
