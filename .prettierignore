@@ -1,0 +1,5 @@
+# 生成的数据文件体积很大且是单行字面量，不参与格式化
+preset-data.js
+detail-preset.js
+assets/
+_site/

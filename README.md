@@ -30,7 +30,7 @@
 
 将本目录**内部的全部内容**放在仓库根目录，包括 `.github/workflows/pages.yml`，默认分支使用 `main`。
 
-仓库设置中进入 **Settings → Pages → Build and deployment → Source → GitHub Actions**。推送 `main` 后，工作流执行 JavaScript 语法检查和自动测试，再部署运行文件及预设轮廓资源。无需 npm 安装或打包。
+仓库设置中进入 **Settings → Pages → Build and deployment → Source → GitHub Actions**。PR 会运行格式/语法/自动测试校验；合并进 `main` 后才打包并部署运行文件及预设轮廓资源。无需 npm 安装或打包。
 
 所有资源使用相对路径，支持 `https://用户名.github.io/仓库名/`，也支持自定义域名。若默认分支不是 `main`，相应修改工作流触发分支。
 
@@ -63,6 +63,8 @@ PNG 是当前画面；SVG 是完整重建曲线，透明背景，不包含旋转
 
 这是原图的详细线稿，保留可提取的轮廓与明暗边界；不包含彩色填充，不能声称与彩色原图逐像素一致。所有笔画经 FFT 与逆变换重建。原图对照保存在 `assets/detail-reference.svg`，提取轮廓保存在 `assets/detail-contours.svg`。完整源点可导出为 JSON、SVG 或 CSV。离线提取脚本 `scripts/trace-reference.py` 可从已保存的原图重新生成坐标与轮廓，需 Python、Pillow、NumPy、SciPy；这些仅用于开发，网站运行不依赖它们。
 
+图2的 62 万字符坐标数据按需加载：首屏只显示卡片里的降采样预览路径，点击该示例时才注入 `detail-preset.js`，因此首屏体积比旧版少约 624 KB。
+
 ## 采样数量与滑动范围
 
 提供 128、256、512、1024、2048、4096、8192、16384、32768、65536、131072、262144 共 12 档。可在“输入采样点数”中填写数值，也可拖动滑动条。当前 FFT 使用 2 的整数次幂，因此输入 5000 会使用 8192 点；如果超过自定义范围的最高可用档位，则使用该最高档位。
@@ -78,6 +80,11 @@ PNG 是当前画面；SVG 是完整重建曲线，透明背景，不包含旋转
 采样、FFT、系数排序、完整重建、统计、频谱分箱及大 SVG/CSV 导出均在 Web Worker 中执行，避免 131072/262144 点的同步任务阻塞页面主线程。计算时显示状态并提供“取消计算”。切换设置会终止尚未完成的任务，过时结果不会覆盖新图形。Worker 缓存同一源图的排序结果；界面只接收可转移的数值缓冲区、100 个频谱柱及100行系数，不在每次刷新频谱时重新排序几十万个对象。
 
 后台线程失败会给出错误提示，不会退回高采样量的主线程计算。未提供 Worker 的环境仅允许不超过32768点的兼容计算。
+
+## 渲染与自动保存
+
+- 主画布的重建轨迹直接读 `Float64Array`，不再每帧为每个采样点创建代理对象；信号图超过 4000 个显示点时抽稀，rainbow 轨迹最多绘制 1500 段/帧，避免高采样下每帧数万次描边。
+- 自动保存使用紧凑格式：坐标摊平成 `[x,y,x,y…]` 并保留 3 位小数，图2 项目约 0.46 MB（原格式约 1.38 MB）；旧格式的本地存档仍可恢复，用户导出的项目 JSON 保持完整精度的原格式。
 
 ## 数学约定
 
@@ -118,11 +125,9 @@ SVG 支持 path（包括独立子路径）、circle、ellipse、line、polyline�
 Node.js 22 或更新版本：
 
 ```sh
-node --check app.js
-node --check math.js
-node --check transform-worker.js
-node --check detail-preset.js
-node --test tests/*.test.cjs
+npm install          # 只装 Prettier（开发依赖）
+npm run verify       # 语法 + 格式 + 28 项测试
+npm run format       # 自动修复源码格式
 ```
 
 文件结构：
@@ -132,7 +137,16 @@ node --test tests/*.test.cjs
 | index.html | 中文 UI、控件、使用指南 |
 | style.css | 主题、布局、响应式样式 |
 | math.js | FFT、采样、系数与误差计算，无浏览器依赖 |
-| app.js | 交互、动画、导入、导出、自动保存 |
+| js/00-core.js | 全局状态、画布句柄、常量、DOM/主题等通用工具 |
+| js/10-presets.js | 示例预设、缩略图、预设激活与参数曲线 |
+| js/20-history.js | 快照与撤销/重做 |
+| js/30-settings.js | 采样范围、控件同步、标签页与设置绑定 |
+| js/40-worker.js | 后台计算任务、取消与结果应用 |
+| js/50-render.js | 坐标变换、主画布、频谱分析与动画循环 |
+| js/60-input.js | 指针/滚轮、播放控制、快捷键、主题与重置 |
+| js/70-io.js | 项目校验、CSV/SVG/文字轮廓导入与自动保存 |
+| js/80-export.js | PNG/SVG/CSV/项目导出与 WebM 录制 |
+| js/90-app.js | 启动与恢复上次项目 |
 | transform-worker.js | 后台计算、取消与完整导出 |
 | detail-preset.js | 图2精细线稿坐标 |
 | assets/detail-contours.svg | 图2原始笔画轮廓 |
@@ -142,10 +156,12 @@ node --test tests/*.test.cjs
 | tests/math.test.cjs | 独立 DFT 对比、重建、能量、采样测试 |
 | tests/worker.test.cjs | 真正的后台线程、缓冲区转移、主线程响应与导出检查 |
 | tests/app.test.cjs | DOM/Canvas 适配器下的启动与状态转换检查 |
-| .github/workflows/pages.yml | 验证并部署到 GitHub Pages |
+| .github/workflows/pages.yml | PR 校验；`main` 上验证并部署到 GitHub Pages |
 
-当前验证：24 项自动测试通过，JavaScript 语法检查通过。应用检查使用模拟 DOM/Canvas，不替代真实浏览器验收。SVG 的浏览器几何接口、文字轮廓、响应式视觉、触摸和 WebM 录制尚需真实浏览器验收。
+`js/` 目录按职责拆分，加载顺序固定（见 `index.html` 底部）；`js/00-core.js` 持有共享的 `state` 与 DOM 句柄。修改时保持顺序，或同步更新测试里的 `modules` 列表。脚本目前使用“经典脚本 + 全局词法作用域”而非 ES Module，这样 GitHub Pages 子路径、`file://` 打开与测试 vm 都不需要构建步骤。
+
+当前验证：32 项自动测试通过，Prettier 格式检查与 JavaScript 语法检查通过。应用测试使用模拟 DOM/Canvas，不替代真实浏览器验收；本次改版另外用 Firefox 无头浏览器验证了图2懒加载、SVG 导入、SVG/PNG/CSV 导出、紧凑存档恢复、主题持久化与播放帧率（未纳入 CI）。SVG 的文字轮廓、触摸和 WebM 录制仍建议在真实设备上验收。
 
 ## 维护约定
 
-本仓库是 Fourier Canvas 的源码主仓库，后续修改以仓库最新内容为准。用户于 2026-10-11 明确授权：按其提出的需求修改、提交、合并及部署此项目，无需逐次征求同意。完成后报告修改内容、验证结果与部署状态。
+本仓库是 Fourier Canvas 的源码主仓库，后续修改以仓库最新内容为准。用户于 2026-10-11 授权按需求修改与提交；自 2026-11-29 起，所有代码改动必须走 PR：从 `main` 切出 `fix/*`、`feat/*` 或 `refactor/*` 分支，提交并推送分支、开 PR、等 CI 通过，由仓库所有者合并。**禁止直接向 `main` 提交或推送**；完成后报告修改内容、验证结果与待合并状态。

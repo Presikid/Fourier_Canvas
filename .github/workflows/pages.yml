@@ -1,17 +1,39 @@
-name: Deploy Fourier Canvas to GitHub Pages
+name: Verify and deploy Fourier Canvas
+
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify formatting and JavaScript
+        run: |
+          npx --yes prettier@3.3.3 --check math.js transform-worker.js index.html style.css tests js
+          for f in math.js transform-worker.js js/*.js; do node --check "$f"; done
+          node --check preset-data.js
+          node --check detail-preset.js
+          node --test tests/*.test.cjs
+
   deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -21,20 +43,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify math and JavaScript
-        run: |
-          node --check app.js
-          node --check math.js
-          node --check transform-worker.js
-          node --check preset-data.js
-          node --check detail-preset.js
-          node --test tests/*.test.cjs
       - uses: actions/configure-pages@v5
       - name: Package static website
         run: |
           mkdir _site
-          cp index.html app.js math.js transform-worker.js preset-data.js detail-preset.js style.css icon.svg _site/
-          cp -r assets _site/
+          cp index.html math.js transform-worker.js preset-data.js detail-preset.js style.css icon.svg _site/
+          cp -r js assets _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
