@@ -11,4 +11,5 @@
 - Preserve user project import compatibility. Update README when features or deployment steps change.
 - Autosave uses `compactProject` / `expandStoredProject` (flat coordinates, 3 decimals); exported project JSON stays in the full object format. Rendering hot paths read `state.reconstructionBuffer` / `state.sampleBuffer` typed arrays — do not reintroduce per-point Proxy iteration in draw loops.
 - `preset-data.js` / `detail-preset.js` are generated one-line data files and are excluded from Prettier; 图2 must stay lazily loaded (`js/10-presets.js` injects it on demand), not added back as an eager `<script>` in `index.html`.
+- Keep `docs/screenshots/` in sync when UI or presets change; README images and `assets/social-preview.png` are part of the repository's presentation. Regenerate them with a real browser at 1440×900, 390×844 and 1200×630 (social card).
 - Never claim real browser tests or a successful deployment without evidence. The application tests use a simulated DOM/Canvas adapter.

@@ -47,7 +47,7 @@ jobs:
       - name: Package static website
         run: |
           mkdir _site
-          cp index.html math.js transform-worker.js preset-data.js detail-preset.js style.css icon.svg _site/
+          cp index.html math.js transform-worker.js preset-data.js detail-preset.js style.css icon.svg robots.txt sitemap.xml _site/
           cp -r js assets _site/
       - uses: actions/upload-pages-artifact@v3
         with:
