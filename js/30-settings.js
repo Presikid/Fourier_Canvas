@@ -129,7 +129,8 @@ for (const id of Object.keys(defaults)) {
       return;
     }
     const numeric = el.type === 'range' || el.type === 'number' || id === 'speed';
-    state.settings[id] = el.type === 'checkbox' ? el.checked : numeric ? Number(el.value) : el.value;
+    state.settings[id] =
+      el.type === 'checkbox' ? el.checked : numeric ? Number(el.value) : el.value;
     if (id === 'harmonics') {
       $('harmonicNumber').value = state.settings.harmonics;
       $('harmonicsLabel').value = state.settings.harmonics;

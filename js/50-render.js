@@ -86,7 +86,8 @@ function path(points, color, lineWidth, pen = null, start = 0, end = points.leng
 function draw() {
   const s = scale(),
     cam = camera(),
-    cfg = state.settings;
+    cfg = state.settings,
+    drawColor = readableColor(cfg.color);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = themeColors.canvas;
   ctx.fillRect(0, 0, width, height);
@@ -127,7 +128,7 @@ function draw() {
     for (const stroke of state.strokes)
       path(
         stroke,
-        state.drawing ? cfg.color : themeColors.muted,
+        state.drawing ? drawColor : themeColors.muted,
         (state.drawing ? cfg.lineWidth : 1) / s,
       );
     ctx.setLineDash([]);
@@ -137,7 +138,7 @@ function draw() {
       ctx.globalAlpha = 0.25;
       path(
         state.reconstruction,
-        cfg.color,
+        drawColor,
         cfg.lineWidth / s,
         state.pen,
         0,
@@ -200,7 +201,7 @@ function draw() {
       else start = Math.max(0, end - Math.ceil(n * 0.15));
     }
     if (cfg.glow) {
-      ctx.shadowColor = cfg.color;
+      ctx.shadowColor = drawColor;
       ctx.shadowBlur = 9;
     }
     if (cfg.traceMode === 'rainbow') {
@@ -219,7 +220,7 @@ function draw() {
     } else
       path(
         state.reconstruction,
-        cfg.color,
+        drawColor,
         cfg.lineWidth / s,
         state.pen,
         start,
@@ -228,7 +229,7 @@ function draw() {
       );
     ctx.shadowBlur = 0;
     const visible = !cfg.penLift || state.pen[Math.floor((state.t % 1) * n)];
-    ctx.fillStyle = visible ? cfg.color : themeColors.purple;
+    ctx.fillStyle = visible ? drawColor : themeColors.purple;
     ctx.beginPath();
     ctx.arc(x, y, 3.5 / s, 0, F.TAU);
     ctx.fill();
@@ -288,7 +289,7 @@ function drawAnalysis() {
       bins = bars.length;
     for (let b = 0; b < bins; b++) {
       const c = bars[b];
-      sctx.fillStyle = c.retained ? state.settings.color : themeColors.line;
+      sctx.fillStyle = c.retained ? readableColor(state.settings.color) : themeColors.line;
       sctx.fillRect(
         pad.l + (b * pw) / bins,
         pad.t + ph - (c.amp / max) * ph,
@@ -312,7 +313,7 @@ function drawAnalysis() {
     const n = state.samples.length,
       max = state.signalMax || 1;
     for (const [key, color] of [
-      ['x', state.settings.color],
+      ['x', readableColor(state.settings.color)],
       ['y', themeColors.purple],
     ]) {
       sctx.beginPath();

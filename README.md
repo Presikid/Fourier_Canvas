@@ -63,6 +63,8 @@ PNG 是当前画面；SVG 是完整重建曲线，透明背景，不包含旋转
 
 这是原图的详细线稿，保留可提取的轮廓与明暗边界；不包含彩色填充，不能声称与彩色原图逐像素一致。所有笔画经 FFT 与逆变换重建。原图对照保存在 `assets/detail-reference.svg`，提取轮廓保存在 `assets/detail-contours.svg`。完整源点可导出为 JSON、SVG 或 CSV。离线提取脚本 `scripts/trace-reference.py` 可从已保存的原图重新生成坐标与轮廓，需 Python、Pillow、NumPy、SciPy；这些仅用于开发，网站运行不依赖它们。
 
+图2的 62 万字符坐标数据按需加载：首屏只显示卡片里的降采样预览路径，点击该示例时才注入 `detail-preset.js`，因此首屏体积比旧版少约 624 KB。
+
 ## 采样数量与滑动范围
 
 提供 128、256、512、1024、2048、4096、8192、16384、32768、65536、131072、262144 共 12 档。可在“输入采样点数”中填写数值，也可拖动滑动条。当前 FFT 使用 2 的整数次幂，因此输入 5000 会使用 8192 点；如果超过自定义范围的最高可用档位，则使用该最高档位。
@@ -118,12 +120,9 @@ SVG 支持 path（包括独立子路径）、circle、ellipse、line、polyline�
 Node.js 22 或更新版本：
 
 ```sh
-# 格式检查（首次可先 npm run format 自动修复）
-npx --yes prettier@3.3.3 --check math.js transform-worker.js index.html style.css tests js
-
-# 语法与测试
-for f in math.js transform-worker.js js/*.js; do node --check "$f"; done
-node --test tests/*.test.cjs
+npm install          # 只装 Prettier（开发依赖）
+npm run verify       # 语法 + 格式 + 28 项测试
+npm run format       # 自动修复源码格式
 ```
 
 文件结构：
@@ -156,7 +155,7 @@ node --test tests/*.test.cjs
 
 `js/` 目录按职责拆分，加载顺序固定（见 `index.html` 底部）；`js/00-core.js` 持有共享的 `state` 与 DOM 句柄。修改时保持顺序，或同步更新测试里的 `modules` 列表。脚本目前使用“经典脚本 + 全局词法作用域”而非 ES Module，这样 GitHub Pages 子路径、`file://` 打开与测试 vm 都不需要构建步骤。
 
-当前验证：24 项自动测试通过，JavaScript 语法检查通过。应用检查使用模拟 DOM/Canvas，不替代真实浏览器验收。SVG 的浏览器几何接口、文字轮廓、响应式视觉、触摸和 WebM 录制尚需真实浏览器验收。
+当前验证：28 项自动测试通过，Prettier 格式检查与 JavaScript 语法检查通过。应用测试使用模拟 DOM/Canvas，不替代真实浏览器验收；本次改版另外用 Firefox 无头浏览器做了图2懒加载、SVG 导出与主题切换的交互冒烟（未纳入 CI）。SVG 的浏览器几何接口、文字轮廓、触摸和 WebM 录制仍建议在真实设备上验收。
 
 ## 维护约定
 

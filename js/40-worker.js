@@ -33,7 +33,9 @@ function updateBusyControls() {
   // 录制按钮在录制中必须保持可点（用于停止），只按浏览器能力禁用。
   for (const id of recordButtonIds) {
     const el = $(id);
-    if (el) el.disabled = !window.MediaRecorder || state.exporting || (state.calculating && !state.recording);
+    if (el)
+      el.disabled =
+        !window.MediaRecorder || state.exporting || (state.calculating && !state.recording);
   }
 }
 function busy(value, message) {
@@ -119,10 +121,7 @@ function sendTransform(type) {
   }
   const id = ++jobId,
     n = state.settings.samples;
-  busy(
-    true,
-    type === 'analyze' ? '正在后台计算 ' + n.toLocaleString() + ' 点…' : '正在更新选择…',
-  );
+  busy(true, type === 'analyze' ? '正在后台计算 ' + n.toLocaleString() + ' 点…' : '正在更新选择…');
   const message = {
     id,
     type,

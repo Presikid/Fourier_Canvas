@@ -134,7 +134,7 @@ function loadDetailPreset() {
   if (detailLoader) return detailLoader;
   detailLoader = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'detail-preset.js';
+    script.src = 'detail-preset.js?v=1';
     script.onload = () => {
       script.remove();
       if (hasDetailPreset()) resolve();

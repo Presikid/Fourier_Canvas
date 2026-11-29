@@ -61,22 +61,24 @@ function validateProject(data) {
   )
     throw Error('不支持的项目格式');
   let count = 0;
-  const strokes = data.strokes.map((s) => {
-    if (!Array.isArray(s)) throw Error('笔画格式错误');
-    count += s.length;
-    if (count > 150000) throw Error('项目点数过多');
-    return s.map((p) => {
-      if (
-        !p ||
-        !Number.isFinite(p.x) ||
-        !Number.isFinite(p.y) ||
-        Math.abs(p.x) > 1e7 ||
-        Math.abs(p.y) > 1e7
-      )
-        throw Error('项目包含无效坐标');
-      return { x: p.x, y: p.y };
-    });
-  }).filter((s) => s.length > 1);
+  const strokes = data.strokes
+    .map((s) => {
+      if (!Array.isArray(s)) throw Error('笔画格式错误');
+      count += s.length;
+      if (count > 150000) throw Error('项目点数过多');
+      return s.map((p) => {
+        if (
+          !p ||
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          Math.abs(p.x) > 1e7 ||
+          Math.abs(p.y) > 1e7
+        )
+          throw Error('项目包含无效坐标');
+        return { x: p.x, y: p.y };
+      });
+    })
+    .filter((s) => s.length > 1);
   const settings = { ...defaults };
   for (const [k, value] of Object.entries(data.settings || {})) {
     if (!(k in defaults)) continue;

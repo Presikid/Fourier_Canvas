@@ -78,6 +78,24 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('visible'), 3500);
 }
+// 浅色主题下，用户可能选到近白/浅色轨迹；这里只在“显示”时压暗，
+// 不改写设置值，也不影响导出的 SVG/CSV。
+function readableColor(hex) {
+  if (!document.body.classList.contains('light')) return hex;
+  const match = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!match) return hex;
+  const value = parseInt(match[1], 16);
+  let r = (value >> 16) & 255;
+  let g = (value >> 8) & 255;
+  let b = value & 255;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (luminance < 0.62) return hex;
+  const k = 0.44;
+  r = Math.round(r * k);
+  g = Math.round(g * k);
+  b = Math.round(b * k);
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
 function colors() {
   const css = getComputedStyle(document.body);
   for (const k of ['bg', 'canvas', 'text', 'muted', 'accent', 'grid', 'line', 'purple'])
