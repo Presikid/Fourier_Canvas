@@ -21,11 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify math and JavaScript
+      - name: Verify formatting and JavaScript
         run: |
-          node --check app.js
-          node --check math.js
-          node --check transform-worker.js
+          npx --yes prettier@3.3.3 --check math.js transform-worker.js index.html style.css tests js
+          for f in math.js transform-worker.js js/*.js; do node --check "$f"; done
           node --check preset-data.js
           node --check detail-preset.js
           node --test tests/*.test.cjs
@@ -33,8 +32,8 @@ jobs:
       - name: Package static website
         run: |
           mkdir _site
-          cp index.html app.js math.js transform-worker.js preset-data.js detail-preset.js style.css icon.svg _site/
-          cp -r assets _site/
+          cp index.html math.js transform-worker.js preset-data.js detail-preset.js style.css icon.svg _site/
+          cp -r js assets _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

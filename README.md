@@ -118,10 +118,11 @@ SVG 支持 path（包括独立子路径）、circle、ellipse、line、polyline�
 Node.js 22 或更新版本：
 
 ```sh
-node --check app.js
-node --check math.js
-node --check transform-worker.js
-node --check detail-preset.js
+# 格式检查（首次可先 npm run format 自动修复）
+npx --yes prettier@3.3.3 --check math.js transform-worker.js index.html style.css tests js
+
+# 语法与测试
+for f in math.js transform-worker.js js/*.js; do node --check "$f"; done
 node --test tests/*.test.cjs
 ```
 
@@ -132,7 +133,16 @@ node --test tests/*.test.cjs
 | index.html | 中文 UI、控件、使用指南 |
 | style.css | 主题、布局、响应式样式 |
 | math.js | FFT、采样、系数与误差计算，无浏览器依赖 |
-| app.js | 交互、动画、导入、导出、自动保存 |
+| js/00-core.js | 全局状态、画布句柄、常量、DOM/主题等通用工具 |
+| js/10-presets.js | 示例预设、缩略图、预设激活与参数曲线 |
+| js/20-history.js | 快照与撤销/重做 |
+| js/30-settings.js | 采样范围、控件同步、标签页与设置绑定 |
+| js/40-worker.js | 后台计算任务、取消与结果应用 |
+| js/50-render.js | 坐标变换、主画布、频谱分析与动画循环 |
+| js/60-input.js | 指针/滚轮、播放控制、快捷键、主题与重置 |
+| js/70-io.js | 项目校验、CSV/SVG/文字轮廓导入与自动保存 |
+| js/80-export.js | PNG/SVG/CSV/项目导出与 WebM 录制 |
+| js/90-app.js | 启动与恢复上次项目 |
 | transform-worker.js | 后台计算、取消与完整导出 |
 | detail-preset.js | 图2精细线稿坐标 |
 | assets/detail-contours.svg | 图2原始笔画轮廓 |
@@ -143,6 +153,8 @@ node --test tests/*.test.cjs
 | tests/worker.test.cjs | 真正的后台线程、缓冲区转移、主线程响应与导出检查 |
 | tests/app.test.cjs | DOM/Canvas 适配器下的启动与状态转换检查 |
 | .github/workflows/pages.yml | 验证并部署到 GitHub Pages |
+
+`js/` 目录按职责拆分，加载顺序固定（见 `index.html` 底部）；`js/00-core.js` 持有共享的 `state` 与 DOM 句柄。修改时保持顺序，或同步更新测试里的 `modules` 列表。脚本目前使用“经典脚本 + 全局词法作用域”而非 ES Module，这样 GitHub Pages 子路径、`file://` 打开与测试 vm 都不需要构建步骤。
 
 当前验证：24 项自动测试通过，JavaScript 语法检查通过。应用检查使用模拟 DOM/Canvas，不替代真实浏览器验收。SVG 的浏览器几何接口、文字轮廓、响应式视觉、触摸和 WebM 录制尚需真实浏览器验收。
 

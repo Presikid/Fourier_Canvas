@@ -146,7 +146,22 @@ function boot(deferred = false) {
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../preset-data.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../detail-preset.js'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8'), context);
+  // 与 index.html 保持相同的模块加载顺序；新增模块时两处一起改。
+  const modules = [
+    '00-core',
+    '10-presets',
+    '20-history',
+    '30-settings',
+    '40-worker',
+    '50-render',
+    '60-input',
+    '70-io',
+    '80-export',
+    '90-app',
+  ];
+  for (const name of modules) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8'), context);
+  }
   return {
     els,
     blobs,
